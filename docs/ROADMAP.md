@@ -6,6 +6,13 @@
 - [x] Ограниченный browser folder snapshot, без ложной истории.
 - [x] UI smoke: пропорциональность, сумма, состояния, light/dark, mobile, folder fixture, экспорт без имён. Windows Edge: 11/11 PASS, включая реальную тестовую папку; 0 JS errors, 0 внешних запросов.
 
+## R0b — Minimum Lovable Product (UX preview)
+- [x] Сценарий от задачи: выбор → проверка с действительным прогрессом просмотра метаданных → результат → ручной план разбора.
+- [x] Картограф и Енот, палитры, зимняя шапка отдельным слоем, light/dark, reduced motion.
+- [x] Раскрываемые группы, объём выбора, причины и рекомендации по эвристикам; real folder fixture, без удаления и чтения содержимого.
+- [x] Windows Edge: 11/11 новых UI checks; 0 JS errors, 0 внешних запросов. Старые лаборатории остаются отдельно.
+- [ ] После P1.3–P1.6 подключить вычислительное ядро, native scan, сохранение истории и проверенные рекомендации. Не выдавать preview за production analyzer.
+
 ## P1 — контракт и вычисления (в работе)
 1. [x] P1.1 SnapshotV1 (25/25 PASS, tsc exit 0): strict typed schema, limits, validated DFS index, coverage, scope identity, fixture. Unit tests: malformed schema, root/order/duplicate, negative/fractional size, traversal, missing capability, max entries.
 2. [x] P1.2 deterministic diff: 28 новых core tests + 1 native owned fixture PASS, 54/54 всего, tsc exit 0; 7/7 delta demo UI, 11/11 main UI. Complete compatible only, ID-first, hardlinks and shared allocation, move+grow, path reuse, type replacement, exact reconciliation. Native +98304 на общей fixture совпадает с прежними независимо зафиксированными измерениями; Opus/P0 не перезапускались как часть этой проверки.

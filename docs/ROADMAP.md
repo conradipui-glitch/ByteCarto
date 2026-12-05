@@ -6,9 +6,9 @@
 - [x] Ограниченный browser folder snapshot, без ложной истории.
 - [x] UI smoke: пропорциональность, сумма, состояния, light/dark, mobile, folder fixture, экспорт без имён. Windows Edge: 11/11 PASS, включая реальную тестовую папку; 0 JS errors, 0 внешних запросов.
 
-## P1 — контракт и вычисления (следующая реализация)
-1. P1.1 SnapshotV1: strict typed schema, limits, validated DFS index, coverage, scope identity, fixture. Unit tests: malformed schema, root/order/duplicate, negative/fractional size, traversal, missing capability, max entries.
-2. P1.2 deterministic diff: complete compatible only, ID-first, hardlinks and shared allocation, move+grow, path reuse, type replacement, exact reconciliation. Compare same fixture against independent P0/Opus behavior, not score rankings.
+## P1 — контракт и вычисления (в работе)
+1. [x] P1.1 SnapshotV1 (25/25 PASS, tsc exit 0): strict typed schema, limits, validated DFS index, coverage, scope identity, fixture. Unit tests: malformed schema, root/order/duplicate, negative/fractional size, traversal, missing capability, max entries.
+2. [ ] P1.2 deterministic diff (next): complete compatible only, ID-first, hardlinks and shared allocation, move+grow, path reuse, type replacement, exact reconciliation. Compare same fixture against independent P0/Opus behavior, not score rankings.
 3. P1.3 rules + report: Codex, Claude, Hugging Face, Ollama, Git, dependencies, caches, media. Evidence + confidence, segment boundaries, safe redaction. Tests category conservation and privacy.
 4. P1.4 local CLI adapter: Windows guarded enumeration; actual NTFS fixture with root/ancestor/child junction, hardlink, sparse, denied/abort/cap; no elevation, no cloud hydration. Run two processes against same directory.
 5. P1.5 history: atomic versioned gzip snapshot store; quota + retention, partial never becomes baseline; crash/corruption and directory containment tests.

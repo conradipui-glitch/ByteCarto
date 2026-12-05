@@ -1,0 +1,13 @@
+{
+  "name": "bytecarto",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-strip-types --test tests/snapshot.test.mjs",
+    "test:ui": "node tests/ui-smoke.mjs"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

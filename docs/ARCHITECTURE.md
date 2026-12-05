@@ -79,4 +79,9 @@ Versioning: main stays runnable; scoped commits, then feature branches for integ
 ## ADR-004 — P1.4, native NTFS metadata adapter
 - A dedicated Windows helper emits bounded private observations; Node validates/normalizes into the existing SnapshotV1 contract. Scope is explicit local fixed NTFS directory; no UI fork or disk persistence. Handle-relative opens and directory enumeration; guarded root, ancestors and children; no data-stream reads or elevation.
 - Native identity (volume + 128-bit ID + creation timestamp), standard size/link/allocation and sparse/compression information; incomplete observations block authoritative comparison. No VSS, direct cloud-provider proof or reclaim estimate. [Collector contract, limitations and test procedure](WINDOWS_COLLECTOR.md).
-- The next gate is atomic snapshot history P1.5, then P1.6 integration.
+- P1.5 atomic snapshot history now consumes this adapter independently; P1.6 integration is next.
+
+## ADR-005 — P1.5, durable bounded local history
+- Immutable versioned gzip envelopes and SHA-256 record IDs. Reconstruct catalog from independent validated records; no fragile central index. Full private metadata remains local; public reports are aggregate only.
+- OS local IPC lock, exclusive flushed staging write, atomic publication before retention, bounded decompression and quota with reserved staging capacity. Retain latest complete record per exact compatibility group; partial never baseline. Crash recovery and corrupt record isolation are tested.
+- Dedicated store outside scanned scope; no background capture, deletion of scanned files, encryption or hostile directory race guarantee. Whole-disk scope that contains history needs explicit exclusion-aware policy before production. Windows process crash tested; power-loss durability not established. P2 handles scale/indexing. [Contract and limits](SNAPSHOT_HISTORY.md).

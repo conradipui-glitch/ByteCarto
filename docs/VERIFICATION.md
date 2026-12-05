@@ -46,3 +46,37 @@ Two independent helper processes produced equal root/file IDs for a stable tree;
 During development the PowerShell compiler's direct source-path mode failed with access denied; normal bundled-source compilation via its TypeDefinition API worked (no policy or AV changes). C# 5 required an explicit signed/unsigned cast. On this Win build a directory-only create option combined with no-recall and ReOpenFile list call returned invalid parameter; final type-neutral attribute-only relative opens and empty-relative-name listing on a checked directory kept no-follow/no-recall guards and passed the native suite. Initial failures were not counted as passes. Remaining limitations: no VSS atomic snapshot, provider-specific cloud behavior and Win10/other builds not verified, JS lowercase is not full NTFS collation, no 500k resource benchmark yet. No integration into current UI until P1.6.
 
 Full Windows regression: **2/2** local preview API/worker; **12/12** native UI; **13/13** MLP browser UI; **11/11** main UI; **7/7** delta UI — **142 applicable checks passed** overall, no failures, one platform-only skip. All commands (core, tsc, local, four UI/regression suites, git diff --check) exited 0; existing LF/CRLF conversion warning only. No UI source changes; browser checks observed no JS exceptions or external page requests.
+
+## P1.5 — durable local snapshot history (2026-12-06)
+
+Windows REACHMAN Node 24.14.0: **14/14 new history tests PASS** (standalone
+`npm run test:history`, 5.39 s). Two separate real NTFS CLI captures in an
+owned temporary tree persist through process exit, compare a rename and +4096
+apparent bytes, then exclude a deliberately entry-limited observation as a
+baseline. Record roundtrip, deduplication, independent compatibility groups,
+retention and byte budget, gzip/digest/format/inflate failure, directory
+containment, junction/replaced root, hardlinked/unknown store entries and native
+provenance all pass. Forced process exit after staging and after publication
+leave prior good observations accessible; next save restores retention.
+Independent cooperating process holding the store lock causes busy refusal;
+lock is available after exit. All fixtures removed by their owning tests.
+No user-file inventory, no production history or automatic background capture.
+
+Full Windows regression: **111/111 applicable core tests** (112 total, one
+non-Windows skip); **tsc --noEmit exit 0**; **2/2** local API/worker,
+**12/12** native UI, **13/13** MLP browser UI, **11/11** main UI, **7/7** delta UI.
+**156/156 applicable checks total**, all seven test/typecheck commands exited
+zero (full regression 42.52 s); git diff --check exit 0, normal LF/CRLF warning.
+UI suites report zero JS errors and remote page requests. Linux scratch
+existing core: 91/91 applicable, 7 actual NTFS skips; its local IPC is denied,
+so no claim that history IPC tests passed there. Windows actual lock and crash
+tests passed. No new dependencies.
+
+Scope guard currently refuses any overlap with the store (including same-volume
+whole-disk ancestor); P1.6 must make this constraint visible and resolve the
+whole-disk case before production support. Private records are not encrypted;
+existing app-data permissions, deliberate local-only use, no raw export.
+Power-failure durability, adversarial concurrent directory replacement, and
+large catalog resource behavior are not established. See [history contract and
+limits](SNAPSHOT_HISTORY.md). P1.6 integrates the actual engine and history into
+the UI; P2 benchmarks and designs the incremental catalog.

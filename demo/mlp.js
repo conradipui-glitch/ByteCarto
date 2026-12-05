@@ -3,7 +3,9 @@
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => {const e=document.createElement(tag); if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
   const MiB=1024**2, GiB=1024**3;
-  const {cats,classify,fmt}=globalThis.ByteCartoRules;
+  const {cats,classify,fmt,sortModes,compareRows,validDate,summarizeSelection}=globalThis.ByteCartoRules;
+  const dateFormat=new Intl.DateTimeFormat('ru-RU',{year:'numeric',month:'2-digit',day:'2-digit'});
+  const displayDate=v=>validDate(v)?dateFormat.format(new Date(v)):'Дата неизвестна';
   const demo = [
     ['Demo/AppData/Browser/Cache/entries.bin', 340*MiB],['Demo/AppData/VideoEditor/Cache/previews.dat', 630*MiB],
     ['Demo/AppData/Temp/old-render.tmp', 160*MiB],['Demo/AppData/IDE/Cache/index.bin', 93*MiB],
@@ -12,17 +14,17 @@
     ['Demo/Downloads/old-installer.iso', 1.5*GiB],['Demo/Downloads/materials.zip', 860*MiB],
     ['Demo/Videos/recording.mp4', 980*MiB],['Demo/Downloads/archive.zip', 260*MiB],
     ...Array.from({length:36},(_,i)=>['Demo/Documents/notes-'+(i+1)+'.txt',1024+i*1024])
-  ].map(([path,size])=>({path,size:Math.round(size)}));
+  ].map(([path,size],i)=>({path,size:Math.round(size),mtime:Date.UTC(2026,0,i+1)}));
   const sum = items => items.reduce((a,f)=>a+f.size,0);
   let files=demo, source='demo', sourceName='Демо-диск', records=[], selected=new Set(), activeTasks=[], revision=0, screen='setup', cleanScreen='setup';
-  let groupRefs=new Map(), renderedItems=new Map();
+  let groupRefs=new Map(), renderedItems=new Map(), resultSort='size-desc', planRevision=0;
   const taskInputs=[...document.querySelectorAll('input[name=task]')];
   function chosen(){return taskInputs.filter(x=>x.checked).map(x=>x.value)}
   function show(id){screen=id;for(const name of ['setup','scanning','results','growth'])$(name).hidden=name!==id;
     const growth=id==='growth';$('nav-clean').classList.toggle('active',!growth);$('nav-growth').classList.toggle('active',growth);
     $('nav-clean').setAttribute('aria-current',growth?'false':'page');$('nav-growth').setAttribute('aria-current',growth?'page':'false');
     $('page-name').textContent=growth?'Что изменилось':'Освободить место';
-    if(!growth)cleanScreen=id;window.scrollTo(0,0);
+    if(!growth)cleanScreen=id;window.scrollTo(0,0);syncMascot();
   }
   let sourceCount=demo.length, acquiring=false, sourceReady=true, nativeStatus=null, pickerPending=false, collectRevision=0;
   let nativeToken=null;
@@ -44,9 +46,44 @@
   taskInputs.forEach(e=>e.addEventListener('change',taskState));
   $('toggle-tasks').onclick=()=>{const check=chosen().length===0;taskInputs.forEach(e=>e.checked=check);taskState()};
   const mascot=$('mascot-scene'), scanArt=mascot.parentElement;
+  const moods={
+    prepare:['Так, посмотрим…','Что тут хранится?'],
+    left:['Загляну сюда…','Любопытно!'],
+    right:['А здесь что?','Посмотрю поближе.'],
+    ponder:['Хм…','Надо разобраться.'],
+    focus:['Внимательно…','Не спешим.'],
+    sort:['По полочкам!','Навожу порядок.'],
+  };
+  let mascotTimer=null,moodBag=[],lastMood='',mascotRunning=false;
+  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+  function setMascotMood(mood){
+    if(lastMood===mood)return;
+    lastMood=mood;mascot.dataset.mood=mood;
+    const lines=moods[mood];$('mascot-thought-line1').textContent=lines[0];$('mascot-thought-line2').textContent=lines[1];
+  }
+  function nextMascotMood(){
+    if(!mascotRunning)return;
+    if(!moodBag.length){moodBag=['left','right','ponder','focus','sort'];for(let i=moodBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[moodBag[i],moodBag[j]]=[moodBag[j],moodBag[i]]}
+      if(moodBag[0]===lastMood)[moodBag[0],moodBag[1]]=[moodBag[1],moodBag[0]];
+    }
+    setMascotMood(moodBag.shift());
+    mascotTimer=setTimeout(nextMascotMood,1450+Math.random()*1100);
+  }
+  function syncMascot(){
+    const visible=(screen==='scanning'||(screen==='setup'&&acquiring))&&!document.hidden;
+    $('mascot-action').textContent=acquiring?'собирает метаданные':'разбирает файлы';
+    if(visible&&!reducedMotion.matches){
+      if(mascotRunning)return;mascotRunning=true;moodBag=[];setMascotMood('prepare');
+      mascotTimer=setTimeout(nextMascotMood,1000);
+    }else{
+      clearTimeout(mascotTimer);mascotTimer=null;mascotRunning=false;setMascotMood('prepare');
+    }
+  }
+  document.addEventListener('visibilitychange',syncMascot);
+  reducedMotion.addEventListener('change',syncMascot);
   function collectVisual(enabled){
     $('collect-status').hidden=!enabled;$('setup-art').classList.toggle('collecting',enabled);
-    if(enabled){$('setup-art').append(mascot)}else{scanArt.append(mascot)}
+    if(enabled){$('setup-art').append(mascot)}else{scanArt.append(mascot)}syncMascot();
   }
   function progressCollect(message,detail,done,total){
     $('collect-message').textContent=message;$('collect-count').textContent=detail;
@@ -112,7 +149,7 @@
       if(draftScope.length>=64&&!draftScope.some(p=>parentOf(item,p))){$('scope-confirm-label').textContent='До 64 независимых мест';return}
       draftScope=draftScope.filter(p=>!parentOf(item,p));draftScope.push(item);
     }else draftScope=draftScope.filter(p=>!samePlace(p,item));
-    renderScope();
+    renderScope(true);
   }
   function placeRow(item){
     const ancestor=covering(item),selected=!!exact(item);
@@ -124,10 +161,22 @@
     label.append(check,icon,text);const open=el('button','browse-place','Открыть →');open.setAttribute('aria-label','Открыть '+item.label);open.onclick=()=>void navigateFolder(item);
     row.append(label,open);return row;
   }
-  function renderScope(){
+  function renderScope(preserve=false){
+    const scrollers=[scopeDialog.querySelector('.scope-main'),scopeDialog.querySelector('.scope-browser'),scopeDialog.querySelector('.scope-chosen')];
+    const scroll=preserve?scrollers.map(x=>x.scrollTop):[0,0,0];
+    const active=preserve?document.activeElement:null,placeId=active?.closest('.scope-row')?.dataset.placeId;
+    const allFocused=active?.id==='scope-all-disks';
+    renderScopeContent();
+    if(preserve){
+      const target=allFocused?$('scope-all-disks'):placeId?[...scopeDialog.querySelectorAll('.scope-row')].find(x=>x.dataset.placeId===placeId)?.querySelector('input'):null;
+      if(target&&!target.disabled)target.focus({preventScroll:true});
+    }
+    scrollers.forEach((x,i)=>x.scrollTop=scroll[i]);
+  }
+  function renderScopeContent(){
     const list=$('scope-list'),selected=$('scope-selected');list.replaceChildren();selected.replaceChildren();
     $('scope-count').textContent=String(draftScope.length);$('scope-apply').disabled=!draftScope.length;$('scope-clear').disabled=!draftScope.length;
-    $('scope-confirm-label').textContent=draftScope.length?'Мест для проверки: '+draftScope.length:'Ничего не выбрано';
+    $('scope-confirm-label').textContent=draftScope.length?'Выбрано мест: '+draftScope.length:'Ничего не выбрано';
     if(!draftScope.length)selected.append(el('div','empty','Выбери всё, что хочешь проверить. По умолчанию ничего не выбрано.'));
     for(const item of draftScope){const chip=el('div','scope-chip'),copy=el('span');copy.append(el('b','',item.label),el('small','',item.path));const remove=el('button','scope-remove','×');remove.setAttribute('aria-label','Убрать '+item.label);remove.onclick=()=>toggleScope(item,false);chip.append(copy,remove);selected.append(chip)}
     const current=browseTrail.at(-1),atHome=!current;
@@ -141,7 +190,7 @@
         list.append(el('h4','','Диски'));
         const all=el('div','scope-row scope-quick-all'),label=el('label'),check=el('input');check.type='checkbox';check.id='scope-all-disks';check.checked=disks.every(p=>!!exact(p));check.indeterminate=!check.checked&&disks.some(p=>!!exact(p));
         const title=el('span','place-text');title.append(el('b','','Все локальные диски'),el('small','','Выбрать целиком · может занять время'));
-        check.onchange=()=>{if(check.checked){for(const disk of disks){draftScope=draftScope.filter(p=>!samePlace(disk,p)&&!parentOf(disk,p));draftScope.push(disk)}}else draftScope=draftScope.filter(p=>!disks.some(d=>samePlace(d,p)));renderScope()};
+        check.onchange=()=>{if(check.checked){for(const disk of disks){draftScope=draftScope.filter(p=>!samePlace(disk,p)&&!parentOf(disk,p));draftScope.push(disk)}}else draftScope=draftScope.filter(p=>!disks.some(d=>samePlace(d,p)));renderScope(true)};
         label.append(check,el('span','place-icon','▦'),title);all.append(label);list.append(all,...disks.map(placeRow));
       }
       if(quick.length){list.append(el('h4','','Быстрый доступ'),...quick.map(placeRow))}
@@ -168,7 +217,7 @@
   function scopeHome(){browseEpoch++;browseTrail=[];scopeRows=[];scopeLoading=false;scopeMore=false;renderScope()}
   $('scope-home').onclick=scopeHome;$('scope-back').onclick=()=>{browseTrail.pop();if(!browseTrail.length)scopeHome();else void loadFolder(browseTrail.at(-1))};
   $('scope-more').onclick=()=>{if(browseTrail.length)void loadFolder(browseTrail.at(-1),true)};
-  $('scope-clear').onclick=()=>{draftScope=[];renderScope()};
+  $('scope-clear').onclick=()=>{draftScope=[];renderScope(true)};
   $('scope-close').onclick=$('scope-cancel').onclick=()=>scopeDialog.close();
   scopeDialog.addEventListener('close',()=>{if(scopeDialog.open)return;browseEpoch++;scopeLoading=false;scopeRows=[];browseTrail=[]});
   $('scope-apply').onclick=async()=>{
@@ -202,7 +251,7 @@
     for(let i=0;i<total;){
       if(version!==collectRevision)return;
       const end=Math.min(total,i+512);
-      for(;i<end;i++){const f=incoming[i],item={id:i,path:f.webkitRelativePath||f.name,size:f.size};const cat=classify(item);if(cat){const cost=item.path.length*2+192;if(retained+cost>96*1024**2){partial=true;break}retained+=cost;candidates.push({...item,cat})}}
+      for(;i<end;i++){const f=incoming[i],item={id:i,path:f.webkitRelativePath||f.name,size:f.size,mtime:validDate(f.lastModified)?f.lastModified:null};const cat=classify(item);if(cat){const cost=item.path.length*2+192;if(retained+cost>96*1024**2){partial=true;break}retained+=cost;candidates.push({...item,cat})}}
       progressCollect('Собираю данные из папки…',i.toLocaleString('ru-RU')+' / '+total.toLocaleString('ru-RU')+' файлов изучено',i,total);
       if(partial)break;
       await pause(0);
@@ -245,7 +294,7 @@
     for(let i=0;i<input.length;){
       if(token!==revision)return;
       const end=Math.min(i+batchSize,input.length);
-      for(;i<end;i++){const f=input[i],cat=classify(f);if(cat&&activeTasks.includes(cat)){records.push({id:i,path:f.path,size:f.size,cat});counts[cat]++}}
+      for(;i<end;i++){const f=input[i],cat=classify(f);if(cat&&activeTasks.includes(cat)){records.push({id:i,path:f.path,size:f.size,mtime:f.mtime,cat});counts[cat]++}}
       setProgress(i,input.length,counts,input[i-1].path);
       await pause(isDemo?110:0);
     }
@@ -257,17 +306,17 @@
   $('cancel').onclick=cancel;$('cancel-top').onclick=cancel;
   $('back-results').onclick=()=>{show('setup')};
   function renderResults(){
-    groupRefs=new Map();renderedItems=new Map();$('groups').replaceChildren();
+    groupRefs=new Map();renderedItems=new Map();$('groups').replaceChildren();$('result-sort').value=resultSort;
     const remote=source==='native', jobId=nativeStatus?.id;
     const groups=activeTasks.map(cat=>{
-      const items=remote?null:records.filter(f=>f.cat===cat).sort((a,b)=>b.size-a.size||a.id-b.id);
+      const items=remote?null:records.filter(f=>f.cat===cat).sort(compareRows(resultSort));
       const totals=remote?(nativeStatus.totals[cat]||{count:0,size:0}):{count:items.length,size:sum(items)};
       return {cat,items,remote,jobId,...totals};
     });
     const total=groups.reduce((a,g)=>a+g.count,0),bytes=groups.reduce((a,g)=>a+g.size,0);
     $('total-size').textContent=fmt(bytes);$('total-files').textContent=total.toLocaleString('ru-RU');
     const cache=groups.find(g=>g.cat==='cache'&&g.count),project=groups.find(g=>g.cat==='projects'&&g.count);
-    $('advice-copy').textContent=!total?'По выбранным условиям ничего не найдено. Попробуй другую папку или другую задачу.':cache?'Начни с просмотра временных файлов и кэшей. В этой группе '+fmt(cache.size)+'. Модели, проекты и большие файлы проверяй отдельно — они могут быть нужны.':project?'Сначала проверь назначение моделей и зависимостей. Не удаляй их, если используешь проект или хочешь сохранить локальную модель.':'Начни с самых больших файлов. Проверь, не нужны ли они или можно ли перенести их на другой диск.';
+    $('advice-copy').textContent=!total?'По выбранным условиям ничего не найдено. Попробуй другую папку или другую задачу.':cache?'Кандидаты на обслуживание: '+fmt(cache.size)+' временных данных и кэшей. Добавь нужные категории в план — покажу, где сосредоточен объём и какой сценарий подходит. Модели и проекты могут быть нужны.':project?'Модели и зависимости — '+fmt(project.size)+'. Добавь их в план, чтобы увидеть крупнейшие группы каталогов; работающие проекты сохраняем.':'Большие файлы могут быть кандидатами на перенос или архивирование. Выбери их и составь план.';
     const coverage=$('result-coverage');coverage.hidden=source==='demo';
     coverage.textContent=remote?('Просмотрено '+sourceCount.toLocaleString('ru-RU')+' файлов. '+(nativeStatus.partial?'Есть пропуски: недоступно '+nativeStatus.inaccessible+', ссылки/прочее '+nativeStatus.skipped+(nativeStatus.capped?', сработал лимит сканера':'')+'. Результат неполный. ':'Это снимок на момент проверки. ')+'Размеры файлов не равны объёму, который можно освободить.'):('Браузер передал '+sourceCount.toLocaleString('ru-RU')+' записей. '+(nativeStatus?.capped?'Сработал лимит памяти: часть записей не обработана. ':'')+'Полнота списка неизвестна. Открытие в Проводнике доступно в локальной версии.');
     for(const g of groups){
@@ -278,7 +327,7 @@
       toggle.append(icon(cat),title,el('span','group-size',fmt(size)),el('span','chevron','⌄'));
       head.append(check,toggle);group.append(head);
       const body=el('div','group-body');body.id='files-'+cat;body.hidden=true;group.append(body);$('groups').append(group);
-      const ref={...g,check,body,shown:0,loading:false,all:false,exceptions:new Map(),selCount:0,selSize:0,rendered:new Map()};groupRefs.set(cat,ref);
+      const ref={...g,check,body,shown:0,loading:false,pageEpoch:0,all:false,exceptions:new Map(),selCount:0,selSize:0,rendered:new Map()};groupRefs.set(cat,ref);
       toggle.onclick=()=>{body.hidden=!body.hidden;toggle.setAttribute('aria-expanded',String(!body.hidden));if(!body.hidden&&!ref.shown)void appendItems(cat)};
       check.onchange=()=>{setGroup(ref,check.checked);updateSelection()};
     }
@@ -293,18 +342,18 @@
     ref.selCount+=checked?1:-1;ref.selSize+=checked?file.size:-file.size;
   }
   async function appendItems(cat){
-    const ref=groupRefs.get(cat);if(!ref||ref.loading)return;ref.loading=true;
+    const ref=groupRefs.get(cat);if(!ref||ref.loading)return;ref.loading=true;const epoch=ref.pageEpoch,sort=resultSort;
     ref.body.querySelector('.more')?.remove();
     let items;
-    try{items=ref.remote?await api('page',{id:ref.jobId,cat,offset:ref.shown}):ref.items.slice(ref.shown,ref.shown+50)}
-    catch(e){if(groupRefs.get(cat)===ref)ref.body.append(el('div','file-error',e.message));ref.loading=false;return}
-    if(groupRefs.get(cat)!==ref)return;
+    try{items=ref.remote?await api('page',{id:ref.jobId,cat,offset:ref.shown,sort}):ref.items.slice(ref.shown,ref.shown+50)}
+    catch(e){if(groupRefs.get(cat)===ref&&ref.pageEpoch===epoch){ref.body.append(el('div','file-error',e.message));ref.loading=false}return}
+    if(groupRefs.get(cat)!==ref||ref.pageEpoch!==epoch)return;
     const frag=document.createDocumentFragment();
     for(const f of items){
       const row=el('div','file-row'),label=el('label','file-check'),check=el('input');check.type='checkbox';check.checked=isSelected(ref,f.id);check.dataset.file=String(f.id);check.setAttribute('aria-label','Выбрать '+f.path);
       check.onchange=()=>{setItem(ref,f,check.checked);updateSelection()};ref.rendered.set(f.id,check);
       const copy=el('span','file-text');const displayPath=ref.remote&&nativeStatus?.roots?.[f.rootIndex]?nativeStatus.roots[f.rootIndex].replace(/[\\/]+$/,'')+'\\'+f.path:f.path;copy.append(el('b','',displayPath),el('small','',cats[cat].reason));
-      label.append(check,copy);row.append(label,el('span','file-size',fmt(f.size)));
+      label.append(check,copy);row.append(label,el('span','file-modified',displayDate(f.mtime)),el('span','file-size',fmt(f.size)));
       if(ref.remote){
         const open=el('button','text-btn reveal','Проводник ↗');open.title='Открыть папку и выделить файл';
         open.onclick=async()=>{open.disabled=true;copy.querySelector('.file-error')?.remove();try{await api('reveal',{id:ref.jobId,fileId:f.id})}catch(e){copy.append(el('small','file-error',e.message))}finally{open.disabled=false}};
@@ -316,6 +365,14 @@
     if(ref.shown<ref.count&&items.length){const more=el('button','text-btn more','Показать ещё '+Math.min(50,ref.count-ref.shown)+' из '+(ref.count-ref.shown).toLocaleString('ru-RU'));more.onclick=()=>void appendItems(cat);frag.append(more)}
     ref.body.append(frag);
   }
+  $('result-sort').onchange=()=>{
+    const mode=$('result-sort').value;if(!sortModes.includes(mode))return;resultSort=mode;
+    for(const [cat,ref] of groupRefs){
+      ref.pageEpoch++;ref.shown=0;ref.loading=false;ref.rendered.clear();ref.body.replaceChildren();
+      if(!ref.remote)ref.items.sort(compareRows(mode));
+      if(!ref.body.hidden)void appendItems(cat);
+    }
+  };
   function updateSelection(){
     let count=0, bytes=0;
     for(const ref of groupRefs.values()){
@@ -324,17 +381,55 @@
       count+=ref.selCount;bytes+=ref.selSize;
     }
     $('selected-count').textContent=count?'Выбрано: '+count.toLocaleString('ru-RU')+' · '+fmt(bytes):'Ничего не выбрано';
-    $('make-plan').disabled=!count;$('plan').hidden=true;
+    $('make-plan').disabled=!count;$('plan').hidden=true;planRevision++;
   }
   $('select-all').onclick=()=>{for(const ref of groupRefs.values())setGroup(ref,true);updateSelection()};
   $('clear-all').onclick=()=>{for(const ref of groupRefs.values())setGroup(ref,false);updateSelection()};
-  $('make-plan').onclick=()=>{
-    const refs=[...groupRefs.values()].filter(g=>g.selCount);if(!refs.length)return;
-    const count=refs.reduce((a,g)=>a+g.selCount,0),size=refs.reduce((a,g)=>a+g.selSize,0);
-    $('plan-list').replaceChildren();$('plan-summary').textContent=count.toLocaleString('ru-RU')+' файлов · '+fmt(size)+' по размерам файлов. Реально освобождаемое место не определено.';
-    for(const {cat,selCount,selSize} of refs)$('plan-list').append(el('li','',cats[cat].name+': '+selCount.toLocaleString('ru-RU')+' · '+fmt(selSize)+'. '+(cat==='cache'?'Уточнить, какие программы создали данные, и закрыть их перед ручной очисткой.':cat==='projects'?'Проверить активные проекты, модели и возможность восстановления.':'Проверить назначение, необходимость хранения и возможный перенос.')));
-    $('plan').hidden=false;$('plan').scrollIntoView({block:'nearest'});
+  const planSteps={
+    cache:{step:'Обслуживание приложений',tag:'Кандидаты на обслуживание',detail:'Используй встроенную очистку кэша соответствующего приложения; сначала убедись, что открытые задачи завершены. Название папки — не гарантия безопасного удаления.'},
+    large:{step:'Освободить место переносом',tag:'Перенос или архив',detail:'Рассмотри перенос больших файлов или архивирование на другой диск. Не удаляй оригинал до проверки копии.'},
+    projects:{step:'Сохранить работающие проекты',tag:'Нужен контекст',detail:'Отдели используемые модели и зависимости от устаревших. Удалять через менеджер моделей или зависимостей можно только после проверки проекта.'}
   };
+  function planSpec(refs){return refs.map(r=>({cat:r.cat,all:r.all,ids:[...r.exceptions.keys()]}))}
+  function renderPlanFolders(stats){
+    const target=$('plan-top');target.replaceChildren();const info=$('plan-details');
+    info.textContent=stats.overflow.count?'Часть групп не поместилась в лимит. Показаны крупнейшие среди учтённых групп.':stats.folderCount+' групп по первым уровням каталогов; показано до 5 крупнейших.';
+    for(const item of stats.top){
+      const root=item.rootIndex!==null?nativeStatus?.roots?.[item.rootIndex]:null;
+      const title=root?root.replace(/[\\/]+$/,'')+(item.folder==='.'?'':'\\'+item.folder.replaceAll('/','\\')):item.folder;
+      const row=el('div','plan-folder');const copy=el('div','plan-folder-copy');copy.append(el('b','',title),el('small','',item.count.toLocaleString('ru-RU')+' файлов'));
+      const meter=el('div','plan-meter'),fill=el('span');fill.style.width=(stats.size?item.size/stats.size*100:0)+'%';meter.append(fill);
+      row.append(copy,el('strong','',fmt(item.size)),meter);target.append(row);
+    }
+  }
+  $('make-plan').onclick=async()=>{
+    const refs=[...groupRefs.values()].filter(g=>g.selCount);if(!refs.length)return;
+    const version=++planRevision,count=refs.reduce((a,g)=>a+g.selCount,0),size=refs.reduce((a,g)=>a+g.selSize,0);
+    $('plan-list').replaceChildren();$('plan-top').replaceChildren();$('plan-summary').textContent=count.toLocaleString('ru-RU')+' файлов · '+fmt(size)+' по размерам файлов. Реально освобождаемое место не определено.';
+    const biggest=[...refs].sort((a,b)=>b.selSize-a.selSize)[0];
+    $('plan-insight').textContent='Больше всего в выбранном занимает «'+cats[biggest.cat].name+'» — '+fmt(biggest.selSize)+(size?' ('+Math.round(biggest.selSize/size*100)+'% выбранного объёма).':'.')+' Начни с соответствующего сценария, а не с просмотра каждого файла.';
+    for(const {cat,selCount,selSize} of [...refs].sort((a,b)=>b.selSize-a.selSize)){
+      const step=planSteps[cat],card=el('article','plan-step'),head=el('div','plan-step-head'),copy=el('div');copy.append(el('small','plan-tag',step.tag),el('h3','',step.step),el('p','',cats[cat].name+' · '+selCount.toLocaleString('ru-RU')+' файлов'));
+      head.append(icon(cat),copy,el('strong','',fmt(selSize)));card.append(head);
+      const meter=el('div','plan-meter'),fill=el('span');fill.style.width=(size?selSize/size*100:0)+'%';meter.append(fill);card.append(meter,el('p','plan-detail',step.detail));
+      const actions=el('div','plan-step-actions'),review=el('button','text-btn','Открыть категорию ↗'),remove=el('button','text-btn','Убрать из выбора');
+      review.onclick=()=>{const toggle=document.querySelector('[data-cat="'+cat+'"]'),ref=groupRefs.get(cat);if(ref?.body.hidden)toggle.click();toggle?.scrollIntoView({block:'center'});toggle?.focus({preventScroll:true})};
+      remove.onclick=()=>{setGroup(groupRefs.get(cat),false);updateSelection();if(!$('make-plan').disabled)$('make-plan').click();else $('make-plan').scrollIntoView({block:'center'})};
+      actions.append(review,remove);card.append(actions);$('plan-list').append(card);
+    }
+    $('plan').hidden=false;$('plan-details').textContent='Группирую выбранные файлы по каталогам…';$('plan-title').focus({preventScroll:true});$('plan').scrollIntoView({block:'start'});
+    try{
+      const spec=planSpec(refs);let stats;
+      if(source==='native'){
+        if(spec.reduce((n,x)=>n+x.ids.length,0)>500){$('plan-details').textContent='Для этой сложной выборки показаны точные итоги категорий, но детализация по папкам ограничена.';return}
+        stats=await api('plan',{id:nativeStatus.id,spec});
+      }else stats=summarizeSelection(Object.fromEntries(refs.map(r=>[r.cat,r.items])),spec);
+      if(version!==planRevision)return;
+      if(stats.count!==count||stats.size!==size)throw Error('Снимок выбора изменился.');
+      renderPlanFolders(stats);
+    }catch(e){if(version===planRevision)$('plan-details').textContent='Детализация не получена. Итоги выбранных категорий показаны выше.'}
+  };
+  $('plan-back').onclick=()=>{$('plan').hidden=true;planRevision++;$('result-sort').scrollIntoView({block:'center'});$('result-sort').focus({preventScroll:true})};
   $('nav-clean').onclick=()=>{if(screen==='scanning')return;show(cleanScreen==='scanning'?'setup':cleanScreen)};
   $('nav-growth').onclick=()=>{if(screen==='scanning'){revision++;records=[];selected.clear();cleanScreen='setup'}show('growth')};
   $('go-clean').onclick=()=>show(cleanScreen==='scanning'?'setup':cleanScreen);

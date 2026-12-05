@@ -25,7 +25,7 @@ try{
  const click=sel=>ev('document.querySelector('+JSON.stringify(sel)+').click()');
  await send('Page.enable');await send('Runtime.enable');await send('Network.enable');await send('Emulation.setDeviceMetricsOverride',{width:1450,height:960,deviceScaleFactor:1,mobile:false});
  await send('Page.navigate',{url:pathToFileURL(path.join(root,'demo','mlp.html')).href});
- await waitFor(()=>ev('document.querySelector("#source-name").textContent==="Демо-диск"'));
+ await waitFor(()=>ev('document.readyState==="complete"&&typeof document.querySelector("#toggle-tasks")?.onclick==="function"&&document.querySelector("#source-name").textContent==="Демо-диск"'));
  const vis=id=>ev('!document.querySelector('+JSON.stringify(id)+').hidden');
  const value=sel=>ev('document.querySelector('+JSON.stringify(sel)+').textContent');
  const attr=(sel,a)=>ev('document.querySelector('+JSON.stringify(sel)+').getAttribute('+JSON.stringify(a)+')');

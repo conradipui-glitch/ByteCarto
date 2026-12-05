@@ -6,6 +6,8 @@ import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {Worker} from 'node:worker_threads';
 import {execFile,spawn} from 'node:child_process';
 import {promisify} from 'node:util';
+import '../demo/mlp-rules.js';
+const {sortModes}=globalThis.ByteCartoRules;
 const exec=promisify(execFile),here=path.dirname(fileURLToPath(import.meta.url)),root=path.join(here,'..');
 const token=randomBytes(32).toString('hex');
 const assets=new Map([['/','mlp.html'],['/mlp.html','mlp.html'],['/mlp.css','mlp.css'],['/mlp.js','mlp.js'],['/mlp-rules.js','mlp-rules.js'],['/p1.2.html','p1.2.html']]);
@@ -156,7 +158,12 @@ const server=http.createServer(async(req,res)=>{
       case '/api/browse': value=await browseFolder(body.id,body.offset??0);break;
       case '/api/scope': value=startJob(await scopeRoots(body.ids));break;
       case '/api/cancel':{if(active&&active.id===body.id)stopJob();value={cancelled:true};break;}
-      case '/api/page':{const job=getJob(body.id);if(!['cache','large','projects'].includes(body.cat)||!Number.isInteger(body.offset)||body.offset<0)throw Error('Некорректная страница');value=await ask(job,{type:'page',cat:body.cat,offset:body.offset});break;}
+      case '/api/page':{const job=getJob(body.id),sort=body.sort||'size-desc';if(!['cache','large','projects'].includes(body.cat)||!Number.isInteger(body.offset)||body.offset<0||!sortModes.includes(sort))throw Error('Некорректная страница');value=await ask(job,{type:'page',cat:body.cat,offset:body.offset,sort});break;}
+      case '/api/plan':{
+        const job=getJob(body.id),spec=body.spec;
+        if(!Array.isArray(spec)||!spec.length||spec.length>3||new Set(spec.map(x=>x?.cat)).size!==spec.length||spec.some(x=>!x||!['cache','large','projects'].includes(x.cat)||typeof x.all!=='boolean'||!Array.isArray(x.ids)||x.ids.some(id=>!Number.isSafeInteger(id)||id<0))||spec.reduce((n,x)=>n+x.ids.length,0)>500)throw Error('Некорректное описание выбора.');
+        value=await ask(job,{type:'plan',spec});break;
+      }
       case '/api/reveal':{if(!Number.isSafeInteger(body.fileId))throw Error('Некорректный файл');value=await reveal(getJob(body.id),body.fileId);break;}
       case '/api/stop':{value={stopped:true};setTimeout(shutdown,100);break;}
       default:return json(res,404,{error:'Неизвестный запрос.'});

@@ -2,7 +2,7 @@ import {parentPort,workerData} from 'node:worker_threads';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import '../demo/mlp-rules.js';
-const {classify}=globalThis.ByteCartoRules;
+const {classify,sortModes,compareRows,validDate,summarizeSelection}=globalThis.ByteCartoRules;
 const keys=['cache','large','projects'];
 const roots=(workerData.roots||[workerData.root]).map(p=>path.resolve(p)), start=Date.now();
 let currentRoot=null, completedRoots=0;
@@ -10,7 +10,7 @@ const maxEntries=workerData.maxEntries||1_000_000, maxBytes=workerData.maxBytes|
 let seen=0, directories=0, inaccessible=0, skipped=0, budget=0, entries=0, partial=false, capped=false, last=0;
 const groups=Object.fromEntries(keys.map(k=>[k,[]]));
 const totals=Object.fromEntries(keys.map(k=>[k,{count:0,size:0}]));
-const indexed=new Map();
+const indexed=new Map(), groupSort=Object.fromEntries(keys.map(k=>[k,'size-desc']));
 const norm=s=>process.platform==='win32'?s.toLowerCase():s;
 const eq=(a,b)=>norm(path.resolve(a))===norm(path.resolve(b));
 const contains=(base,child)=>{const rel=path.relative(base,child);return rel!==''&&!rel.startsWith('..'+path.sep)&&rel!=='..'&&!path.isAbsolute(rel)};
@@ -48,7 +48,7 @@ async function scan(){
             if(st.isSymbolicLink())return {skip:true};
             if(st.isDirectory())return {dir:abs};
             if(!st.isFile()||!Number.isSafeInteger(st.size)||st.size<0)return {skip:true};
-            return {rel:path.relative(root,abs),size:st.size};
+            return {rel:path.relative(root,abs),size:st.size,mtime:validDate(st.mtimeMs)?st.mtimeMs:null};
           }catch{return {denied:true}}
         }));
         for(const item of checked) {
@@ -62,7 +62,7 @@ async function scan(){
           const cost=item.rel.length*2+192;
           if(budget+cost>maxBytes){partial=true;capped=true;break}
           budget+=cost;
-          const row={id:seen,rootIndex,path:item.rel,size:item.size,cat};
+          const row={id:seen,rootIndex,path:item.rel,size:item.size,mtime:item.mtime,cat};
           groups[cat].push(row);indexed.set(row.id,row);totals[cat].count++;totals[cat].size+=row.size;
         }
         report();
@@ -82,7 +82,7 @@ async function scan(){
   if(!capped)completedRoots++;report(true);
   }
   if(!validRoots)throw Error('Папка недоступна или ведёт через ссылку.');
-  for(const key of keys)groups[key].sort((a,b)=>b.size-a.size||a.id-b.id);
+  for(const key of keys)groups[key].sort(compareRows('size-desc'));
   report(true);parentPort.postMessage({type:'done',seen,directories,totals,inaccessible,skipped,partial,capped,currentRoot,completedRoots,elapsed:Date.now()-start});
 }
 let ready=false;
@@ -91,7 +91,12 @@ parentPort.on('message',m=>{
   if(m.type==='page'){
     const rows=groups[m.cat];
     if(!rows||!Number.isInteger(m.offset)||m.offset<0)return parentPort.postMessage({type:'response',request:m.request,error:true});
+    const sort=m.sort||'size-desc';
+    if(!sortModes.includes(sort))return parentPort.postMessage({type:'response',request:m.request,error:true});
+    if(groupSort[m.cat]!==sort){rows.sort(compareRows(sort,roots));groupSort[m.cat]=sort}
     parentPort.postMessage({type:'response',request:m.request,value:rows.slice(m.offset,m.offset+50)});
+  }else if(m.type==='plan'){
+    parentPort.postMessage({type:'response',request:m.request,value:summarizeSelection(groups,m.spec)});
   }else if(m.type==='lookup'){
     const row=indexed.get(m.id);parentPort.postMessage({type:'response',request:m.request,value:row||null});
   }

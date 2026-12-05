@@ -1,0 +1,23 @@
+# local observation data — never commit
+state/
+data/
+snapshots/
+*.bcsnap*
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.log
+report.html
+bytecarto-preview.json
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+.next/
+coverage/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

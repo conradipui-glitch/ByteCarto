@@ -1,0 +1,23 @@
+# Roadmap — ByteCarto
+
+## R0 — UX skeleton (готово / preview)
+- [x] Согласованная визуальная метафора, dark/light, компактная навигация.
+- [x] Реально работающий интерактивный demo: карта, таблица, инспектор, фильтр, история; redacted export.
+- [x] Ограниченный browser folder snapshot, без ложной истории.
+- [x] UI smoke: пропорциональность, сумма, состояния, light/dark, mobile, folder fixture, экспорт без имён. Windows Edge: 11/11 PASS, включая реальную тестовую папку; 0 JS errors, 0 внешних запросов.
+
+## P1 — контракт и вычисления (следующая реализация)
+1. P1.1 SnapshotV1: strict typed schema, limits, validated DFS index, coverage, scope identity, fixture. Unit tests: malformed schema, root/order/duplicate, negative/fractional size, traversal, missing capability, max entries.
+2. P1.2 deterministic diff: complete compatible only, ID-first, hardlinks and shared allocation, move+grow, path reuse, type replacement, exact reconciliation. Compare same fixture against independent P0/Opus behavior, not score rankings.
+3. P1.3 rules + report: Codex, Claude, Hugging Face, Ollama, Git, dependencies, caches, media. Evidence + confidence, segment boundaries, safe redaction. Tests category conservation and privacy.
+4. P1.4 local CLI adapter: Windows guarded enumeration; actual NTFS fixture with root/ancestor/child junction, hardlink, sparse, denied/abort/cap; no elevation, no cloud hydration. Run two processes against same directory.
+5. P1.5 history: atomic versioned gzip snapshot store; quota + retention, partial never becomes baseline; crash/corruption and directory containment tests.
+6. P1.6 connect AnalysisView to UI; first run, history selection, explain, actual map. Native run from own test folder first. Gate: all core + Windows regressions, UI smoke, 0 file-content reads, 0 user-file writes, 0 external requests. Release v0.2.0.
+
+## P2 — scale and packaging
+Equal-semantics benchmarks 10k/100k/500k files (time, peak RSS, store size, cancellation latency); deep/wide trees, Unicode. Decide native Rust helper and SQLite based on measurements. Separate process/worker for scan; throttle by budget. SQLite schema + migration + transactional tests. Desktop packaging Tauri only after security review. No admin service by default.
+
+## P3 — optional intelligent layer and demand validation
+One-off audit of test user with permissions, structured feedback and validated price. Local rules first; optional selected local/API model consumes minimal redacted report. Skills/MCP read-only adapter, voice optional. USN background incremental snapshots only after P2 (bounded log and full rescan on journal rollover). Marketing: compare before/after short clips, mini landing/waitlist; no promises of deletion/reclaim, no paid commitments before tested product.
+
+**Definition of done each stage:** reproducible fixture, passing automated acceptance, documented limitations, good error states, no regressions, commit with scope. If gate fails do not proceed blindly.

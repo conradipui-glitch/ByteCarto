@@ -31,6 +31,33 @@ try{
  const attr=(sel,a)=>ev('document.querySelector('+JSON.stringify(sel)+').getAttribute('+JSON.stringify(a)+')');
  const screenshot=async name=>{if(!process.env.SCREENSHOT_DIR)return;await fs.mkdir(process.env.SCREENSHOT_DIR,{recursive:true});const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await fs.writeFile(path.join(process.env.SCREENSHOT_DIR,name),Buffer.from(shot.data,'base64'))};
  await check('setup and task choice',async()=>{assert.equal(await vis('#setup'),true);await click('#toggle-tasks');assert.equal(await ev('document.querySelector("#start").disabled'),true);await click('#toggle-tasks');assert.equal(await ev('document.querySelector("#start").disabled'),false);await screenshot('ByteCarto-MLP-start.png')});
+ await check('animated guide: modal, pause, chapters, replay and no scan side effects',async()=>{
+   await click('#open-guide');assert.equal(await ev('document.querySelector("#guide-dialog").open'),true);assert.equal(await value('#guide-count'),'01 / 05');
+   assert.equal(await attr('#guide-film','data-playing'),'true');assert.equal(await vis('#setup'),true);
+   await waitFor(()=>ev('parseFloat(document.querySelector(".guide-chapter[aria-current] .guide-chapter-track span").style.width)>0'));
+   await click('#guide-play');const progress=await ev('document.querySelector(".guide-chapter[aria-current] .guide-chapter-track span").style.width');
+   await sleep(350);assert.equal(await ev('document.querySelector(".guide-chapter[aria-current] .guide-chapter-track span").style.width'),progress);
+   await click('#guide-next');assert.equal(await value('#guide-count'),'02 / 05');assert.equal(await attr('#guide-film','data-static'),'true');assert.equal(await attr(".guide-scene:not([hidden])","data-guide-art"),"1");
+   await screenshot('ByteCarto-Guide-Map.png');
+   await click('[aria-label="Глава 4: Решение"]');assert.equal(await value('#guide-count'),'04 / 05');assert.match(await value('#guide-title'),/мусор/);
+   await click('#guide-prev');assert.equal(await value('#guide-count'),'03 / 05');
+   await click('#guide-replay');assert.equal(await value('#guide-count'),'01 / 05');assert.equal(await attr('#guide-film','data-playing'),'true');
+   await click('#guide-close');assert.equal(await ev('document.querySelector("#guide-dialog").open'),false);await waitFor(async()=>await attr('#guide-film','data-playing')==='false'&&await ev('document.activeElement.id')==='open-guide');
+ });
+ await check('guide auto-advances, reduced motion and responsive modal stay within viewport',async()=>{
+   await click('#open-guide');await waitFor(async()=>await value('#guide-count')==='02 / 05',12000);await click('#guide-close');
+   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+   await click('#open-guide');assert.equal(await attr('#guide-film','data-playing'),'false');assert.equal(await attr('#guide-film','data-static'),'true');
+   await click('#guide-next');assert.equal(await value('#guide-count'),'02 / 05');
+   for(const [width,height] of [[1450,960],[800,480],[390,660]]){
+     await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+     const layout=await ev(`(()=>{const d=document.querySelector('#guide-dialog'),r=d.getBoundingClientRect();return {contained:r.top>=-1&&r.left>=-1&&r.bottom<=innerHeight+1&&r.right<=innerWidth+1,overflow:d.scrollWidth>d.clientWidth+1}})()`);
+     assert.equal(layout.contained,true,JSON.stringify({width,height,layout}));assert.equal(layout.overflow,false);
+   }
+   await screenshot('ByteCarto-Guide-Compact.png');
+   await click('[aria-label="Глава 5: Будущее"]');assert.match(await value('#guide-note'),/в разработке/);await click('#guide-next');assert.equal(await ev('document.querySelector("#guide-dialog").open'),false);
+   await send('Emulation.setEmulatedMedia',{features:[]});await send('Emulation.setDeviceMetricsOverride',{width:1450,height:960,deviceScaleFactor:1,mobile:false});
+ });
  await check('scan progress and cancellation',async()=>{await click('#start');await waitFor(async()=>Number(await attr('#progress','aria-valuenow'))>0);await screenshot('ByteCarto-MLP-scan.png');await click('#cancel');await sleep(300);assert.equal(await vis('#setup'),true)});
  await check('skins, winter option and theme',async()=>{await ev('document.querySelector("#skin").value="raccoon";document.querySelector("#skin").dispatchEvent(new Event("change"))');await click('#winter');await click('#theme');assert.equal(await attr('html','data-skin'),'raccoon');assert.equal(await attr('html','data-winter'),'true');assert.equal(await attr('html','data-theme'),'dark');await click('#start');await waitFor(async()=>Number(await attr('#progress','aria-valuenow'))>0);assert.equal(await ev('getComputedStyle(document.querySelector(".raccoon")).display'),'block');assert.equal(await ev('getComputedStyle(document.querySelector(".winter-hat")).display'),'block');await screenshot('ByteCarto-MLP-raccoon.png')});
  await waitFor(()=>vis('#results'),10000);

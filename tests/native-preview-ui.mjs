@@ -73,6 +73,13 @@ try{
    await click('#clear-all');await click('#files-cache .more');await waitFor(()=>ev('document.querySelectorAll("#files-cache .file-row").length===100'));
  });
  await check('Explorer action uses observed candidate',async()=>{assert.equal(await ev('document.querySelectorAll("#files-cache .reveal").length'),100);await click('#files-cache .reveal');await waitFor(()=>ev('!document.querySelector("#files-cache .reveal").disabled'));assert.equal(await ev('document.querySelectorAll("#files-cache .file-error").length'),0)});
+ await check('guide opens over local results and leaves selected scope and snapshot unchanged',async()=>{
+   const before=await value('#total-files'),source=await value('#source-badge');
+   await click('#open-guide');assert.equal(await ev('document.querySelector("#guide-dialog").open'),true);assert.equal(await value('#guide-count'),'01 / 05');
+   await click('#guide-next');assert.equal(await value('#guide-count'),'02 / 05');await click('#guide-close');
+   await waitFor(()=>ev('!document.querySelector("#guide-dialog").open&&document.querySelector("#guide-film").dataset.playing==="false"'));
+   assert.equal(await vis('#results'),true);assert.equal(await value('#total-files'),before);assert.equal(await value('#source-badge'),source);
+ });
  await check('same snapshot reused and source reset',async()=>{await click('#back-results');assert.match(await value('#source-badge'),/Локальная область/);await click('#start');assert.equal(await value('#total-files'),'126');await click('#back-results');await click('#demo-reset');await waitFor(async()=>/Демонстрация/.test(await value('#source-badge')));assert.equal(await ev('document.querySelector("#start").disabled'),false);assert.equal(await fs.readFile(path.join(owned,'node_modules','model.bin'),'utf8'),'keep')});
  await check('mascot changes gaze, expression and thought; cancels cleanly and respects reduced motion',async()=>{
    await click('#start');assert.equal(await vis('#scanning'),true);assert.equal(await attr('#mascot-scene','data-mood'),'prepare');

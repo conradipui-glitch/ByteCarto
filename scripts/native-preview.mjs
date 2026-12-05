@@ -10,7 +10,7 @@ import '../demo/mlp-rules.js';
 const {sortModes}=globalThis.ByteCartoRules;
 const exec=promisify(execFile),here=path.dirname(fileURLToPath(import.meta.url)),root=path.join(here,'..');
 const token=randomBytes(32).toString('hex');
-const assets=new Map([['/','mlp.html'],['/mlp.html','mlp.html'],['/mlp.css','mlp.css'],['/mlp.js','mlp.js'],['/mlp-rules.js','mlp-rules.js'],['/p1.2.html','p1.2.html']]);
+const assets=new Map([['/','mlp.html'],['/mlp.html','mlp.html'],['/mlp.css','mlp.css'],['/mlp.js','mlp.js'],['/mlp-rules.js','mlp-rules.js'],['/guide.js','guide.js'],['/guide.css','guide.css'],['/p1.2.html','p1.2.html']]);
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8'};
 const fixtureArg=process.argv.indexOf('--fixture');
 const fixture=fixtureArg>=0&&process.argv[fixtureArg+1]?path.resolve(process.argv[fixtureArg+1]):null;

@@ -1,0 +1,70 @@
+/* A self-contained, local, animated product introduction. */
+.guide-launch{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;border:1px solid var(--line);border-radius:11px;color:var(--accent);background:var(--panel);padding:6px 11px;font-size:12px}
+.guide-launch>span{display:grid;place-items:center;width:20px;height:20px;border:1.5px solid currentColor;border-radius:50%;font-weight:750;font-size:14px}
+.guide-launch:hover{background:var(--accent-soft);border-color:var(--accent)}
+body:has(.guide-dialog[open]){overflow:hidden}
+.guide-dialog{border:1px solid var(--line);padding:0;border-radius:24px;width:min(1040px,78vw);max-width:calc(100vw - 28px);max-height:calc(100dvh - 28px);background:var(--panel);color:var(--ink);box-shadow:0 40px 120px #07132677;overflow:auto;margin:auto}
+.guide-dialog[open]{display:flex;flex-direction:column}
+.guide-dialog::backdrop{background:#071225b0;backdrop-filter:blur(5px)}
+.guide-top{display:flex;justify-content:space-between;align-items:center;padding:17px 23px;gap:12px;flex-shrink:0}
+.guide-brand{display:flex;align-items:center;gap:11px;min-width:0}
+.guide-brand-icon{width:37px;height:37px;display:grid;place-items:center;flex:none;border-radius:12px;background:var(--accent-soft);color:var(--accent);font-size:21px}
+.guide-brand b,.guide-brand small{display:block}.guide-brand b{font-size:16px}.guide-brand small{font-size:11px;color:var(--muted)}
+.guide-top-right{display:flex;align-items:center;gap:13px;font-size:12px;color:var(--muted);white-space:nowrap}
+.guide-film{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);min-height:342px;align-items:center;gap:6px;margin:0 16px;flex-shrink:0;position:relative;overflow:hidden;border:1px solid #3c5378;border-radius:18px;background:radial-gradient(ellipse at 68% 20%,#2c4671 0%,#1d314f 43%,#111f35 90%);color:#eaf3ff}
+.guide-film:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 0% 100%,#507dd21f,transparent 58%)}
+.guide-story{position:relative;padding:28px 8px 28px 28px;z-index:1;min-width:0}
+.guide-kicker{color:#8ed6e7;font-size:10px;font-weight:800;letter-spacing:1.8px;margin-bottom:12px}
+.guide-story h2{color:#f2f7ff;font-size:clamp(23px,2.7vw,37px);line-height:1.12;letter-spacing:-.7px;margin:0 0 15px;max-width:360px;overflow-wrap:anywhere}
+.guide-story p{font-size:clamp(13px,1.1vw,15px);line-height:1.65;color:#bcd3ec;margin:0 0 18px;max-width:325px}
+.guide-note{display:inline-flex;border:1px solid #6386a570;align-items:center;gap:7px;background:#ffffff0b;padding:6px 10px;border-radius:8px;font-size:11px;color:#baf1eb;font-weight:650}
+.guide-note:before{content:"✦";color:#78dbd0}
+.guide-visual{min-width:0;position:relative;display:grid;place-items:center;padding:8px 8px 24px 0}
+.guide-svg{width:100%;height:auto;max-height:400px;display:block;overflow:visible}
+.guide-visual-label{position:absolute;right:13px;bottom:10px;color:#86a8ce;font-size:8px;font-weight:700;letter-spacing:.9px}
+.guide-bottom{padding:16px 22px 18px;flex-shrink:0}
+.guide-progress{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-bottom:15px}
+.guide-chapter{min-width:0;border:0;background:transparent;color:var(--muted);padding:3px 1px 5px;text-align:left;border-radius:5px;font-size:10px;display:grid;gap:7px}
+.guide-chapter strong{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.guide-chapter[aria-current="step"]{color:var(--accent)}
+.guide-chapter:hover{color:var(--accent)}
+.guide-chapter-track{background:var(--line);height:5px;display:block;border-radius:99px;overflow:hidden}
+.guide-chapter-track>span{width:0;height:100%;display:block;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:99px}
+.guide-chapter.past .guide-chapter-track>span{width:100%}
+.guide-controls{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.guide-controls .primary,.guide-controls .secondary{min-height:40px;padding:9px 16px;font-size:12px}
+.guide-transport{display:flex;gap:7px;align-items:center;color:var(--muted);font-size:11px}
+.guide-round{display:grid;place-items:center;width:35px;height:35px;border-radius:50%;background:var(--surface);border:1px solid var(--line);color:var(--accent);font-size:16px;flex:none}
+.guide-round:hover{border-color:var(--accent)}
+.guide-scene[hidden]{display:none!important}
+.guide-film[data-playing="false"] .guide-svg *{animation-play-state:paused!important}
+.gd-enter{animation:gd-enter .8s cubic-bezier(.16,.76,.25,1) var(--delay,0s) both}
+.gd-tile{animation:gd-tile .9s cubic-bezier(.2,.8,.2,1) var(--delay,.1s) both;transform-box:fill-box;transform-origin:center}
+.gd-step1{--delay:.45s}.gd-step2{--delay:.9s}.gd-step3{--delay:1.4s}.gd-step4{--delay:1.9s}
+.gd-storage{transform-box:fill-box;transform-origin:left center;animation:gd-fill 3s ease .4s both}
+.gd-bar{transform-box:fill-box;transform-origin:left center;animation:gd-fill 1.4s ease 1.2s both}
+.gd-float{animation:gd-float 3.2s ease-in-out var(--delay,0s) infinite;transform-box:fill-box;transform-origin:center}
+.gd-guide-eye{transform-box:fill-box;transform-origin:center;animation:gd-blink 3.8s infinite}
+.gd-trail{animation:gd-trail 2.5s linear infinite}
+.gd-scanner{animation:gd-scan 3.6s ease-in-out infinite}
+.gd-sort-file{animation:gd-sort 2.15s ease-in-out var(--delay,0s) both}
+.gd-timeline{stroke-dasharray:100;stroke-dashoffset:100;animation:gd-line 3.2s ease .3s both}
+.gd-dot{animation:gd-enter .5s ease var(--delay,0s) both}
+@keyframes gd-enter{from{opacity:0;translate:0 10px}to{opacity:1;translate:0 0}}
+@keyframes gd-tile{from{opacity:.12;translate:0 -34px;scale:.96}to{opacity:1;translate:0 0;scale:1}}
+@keyframes gd-fill{from{scale:.06 1}to{scale:1 1}}
+@keyframes gd-float{50%{translate:0 -8px;rotate:1deg}}
+@keyframes gd-blink{0%,44%,50%,100%{scale:1 1}47%{scale:1 .1}}
+@keyframes gd-trail{to{stroke-dashoffset:-56}}
+@keyframes gd-scan{0%,100%{opacity:0;translate:0 0}15%,80%{opacity:.7}90%{translate:157px 84px;opacity:0}}
+@keyframes gd-sort{0%{opacity:0;translate:0 0}15%,45%{opacity:1}90%,100%{translate:var(--dx) var(--dy);opacity:.2}}
+@keyframes gd-line{to{stroke-dashoffset:0}}
+@media(max-width:900px){.guide-dialog{width:94vw}.guide-story{padding:23px 4px 23px 22px}.guide-film{min-height:290px}}
+@media(max-width:620px){.guide-launch{padding:6px 8px}.guide-launch b{display:none}.guide-dialog{width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);border-radius:16px}.guide-top{padding:12px 13px}.guide-brand small{display:none}.guide-brand-icon{width:28px;height:28px;font-size:16px}.guide-top-right{gap:7px}.guide-film{grid-template-columns:1fr;margin:0 9px;min-height:0;gap:0}.guide-story{padding:20px 19px 0}.guide-story h2{margin-bottom:9px;font-size:24px}.guide-story p{margin-bottom:10px;max-width:none;line-height:1.45}.guide-kicker{margin-bottom:8px}.guide-visual{padding:0 3px 17px}.guide-svg{max-height:225px}.guide-bottom{padding:12px 12px 13px}.guide-chapter strong{font-size:9px}.guide-transport #guide-status{display:none}.guide-controls .primary,.guide-controls .secondary{padding:8px 11px}.guide-transport{gap:5px}.guide-round{width:31px;height:31px}}
+@media(max-height:500px) and (min-width:621px){.guide-top{padding:8px 16px}.guide-film{min-height:0}.guide-story{padding:12px 8px 12px 18px}.guide-story h2{font-size:24px;margin-bottom:8px}.guide-story p{font-size:12px;line-height:1.45;margin-bottom:9px}.guide-visual{padding:0 8px 12px 0}.guide-svg{max-height:240px}.guide-bottom{padding:7px 17px}.guide-progress{margin-bottom:6px}}
+@media(prefers-reduced-motion:reduce){.guide-svg *{animation:none!important;transition:none!important;opacity:1}.gd-timeline{stroke-dashoffset:0}.gd-sort-file,.gd-scanner{display:none}}
+
+/* A chapter selected by hand while paused must be fully visible, not frozen at its entrance frame. */
+.guide-film[data-static="true"] .guide-svg *{animation:none!important}
+.guide-film[data-static="true"] .gd-timeline{stroke-dashoffset:0}
+.guide-film[data-static="true"] .gd-sort-file,.guide-film[data-static="true"] .gd-scanner{display:none}

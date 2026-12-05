@@ -8,8 +8,8 @@
 
 ## P1 — контракт и вычисления (в работе)
 1. [x] P1.1 SnapshotV1 (25/25 PASS, tsc exit 0): strict typed schema, limits, validated DFS index, coverage, scope identity, fixture. Unit tests: malformed schema, root/order/duplicate, negative/fractional size, traversal, missing capability, max entries.
-2. [ ] P1.2 deterministic diff (next): complete compatible only, ID-first, hardlinks and shared allocation, move+grow, path reuse, type replacement, exact reconciliation. Compare same fixture against independent P0/Opus behavior, not score rankings.
-3. P1.3 rules + report: Codex, Claude, Hugging Face, Ollama, Git, dependencies, caches, media. Evidence + confidence, segment boundaries, safe redaction. Tests category conservation and privacy.
+2. [x] P1.2 deterministic diff: 28 новых core tests + 1 native owned fixture PASS, 54/54 всего, tsc exit 0; 7/7 delta demo UI, 11/11 main UI. Complete compatible only, ID-first, hardlinks and shared allocation, move+grow, path reuse, type replacement, exact reconciliation. Native +98304 на общей fixture совпадает с прежними независимо зафиксированными измерениями; Opus/P0 не перезапускались как часть этой проверки.
+3. [ ] P1.3 rules + report (next): Codex, Claude, Hugging Face, Ollama, Git, dependencies, caches, media. Evidence + confidence, segment boundaries, safe redaction. Tests category conservation and privacy.
 4. P1.4 local CLI adapter: Windows guarded enumeration; actual NTFS fixture with root/ancestor/child junction, hardlink, sparse, denied/abort/cap; no elevation, no cloud hydration. Run two processes against same directory.
 5. P1.5 history: atomic versioned gzip snapshot store; quota + retention, partial never becomes baseline; crash/corruption and directory containment tests.
 6. P1.6 connect AnalysisView to UI; first run, history selection, explain, actual map. Native run from own test folder first. Gate: all core + Windows regressions, UI smoke, 0 file-content reads, 0 user-file writes, 0 external requests. Release v0.2.0.

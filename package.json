@@ -4,8 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --experimental-strip-types --test tests/snapshot.test.mjs",
-    "test:ui": "node tests/ui-smoke.mjs"
+    "test": "node --experimental-strip-types --test tests/snapshot.test.mjs tests/delta.test.mjs tests/delta-native.test.mjs",
+    "test:ui": "node tests/ui-smoke.mjs",
+    "demo:delta": "node --experimental-strip-types scripts/build-delta-demo.mjs",
+    "test:delta-ui": "node tests/delta-demo-ui.mjs"
   },
   "engines": {
     "node": ">=22.18.0"

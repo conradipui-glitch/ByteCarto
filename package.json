@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --experimental-strip-types --test tests/snapshot.test.mjs tests/delta.test.mjs tests/delta-native.test.mjs tests/classification.test.mjs",
+    "test": "node --experimental-strip-types --test tests/snapshot.test.mjs tests/delta.test.mjs tests/delta-native.test.mjs tests/classification.test.mjs tests/windows-collector-protocol.test.mjs tests/windows-collector-native.test.mjs",
     "test:ui": "node tests/ui-smoke.mjs",
     "demo:delta": "node --experimental-strip-types scripts/build-delta-demo.mjs",
     "test:delta-ui": "node tests/delta-demo-ui.mjs",
@@ -12,7 +12,9 @@
     "start": "node scripts/native-preview.mjs",
     "test:local": "node --test tests/native-preview.test.mjs",
     "test:local-ui": "node tests/native-preview-ui.mjs",
-    "demo:classify": "node --experimental-strip-types scripts/classification-demo.mjs"
+    "demo:classify": "node --experimental-strip-types scripts/classification-demo.mjs",
+    "test:windows-native": "node --experimental-strip-types --test tests/windows-collector-protocol.test.mjs tests/windows-collector-native.test.mjs",
+    "scan:windows": "node --experimental-strip-types scripts/scan-windows.mjs"
   },
   "engines": {
     "node": ">=22.18.0"

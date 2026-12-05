@@ -16,7 +16,7 @@
 ## R0c — локальная проверка UX (Windows preview)
 - [x] Обратная связь от пользователя: сбор при выборе папки, новый источник не заменяется запоздавшим старым, счётчик на этапе сбора, помощник, отмена, реальный локальный выбор места и открытие в Проводнике.
 - [x] Worker / локальный loopback API с сессионным токеном; индикатор неопределённого прогресса, ограниченные ресурсы; постранично, переиспользуемый снимок в памяти. 2/2 API/worker и 6/6 native UI, 11/11 file UI.
-- [ ] P1.4 production guards: Win32 reparse/cloud attributes, reliable identity, real NTFS sparse/hardlinks, 10k/100k/500k benchmarks, quota and correctness. Не считать локальный preview готовым production-сканером.
+- [x] P1.4 standalone Windows NTFS adapter: handle-relative reparse/offline/recall guards, native IDs, real NTFS sparse/hardlinks and bounded metadata collection. Real provider hydration verification, large 10k/100k/500k benchmarks and production packaging remain separate later gates. Не считать локальный preview готовым production-сканером.
 - [ ] P2: Windows Search SystemIndex seed + provenance/coverage, SQLite metadata catalog, local optional semantic embeddings; USN/watcher incremental service with opt-in, quotas, resume, stop; see [LOCAL_PREVIEW](LOCAL_PREVIEW.md).
 
 ## R0d — явный выбор области (Windows preview)
@@ -29,13 +29,13 @@
 - [x] Исправлено модальное окно выбора, живые реакции помощников, глобальная сортировка; план на основе выбранных метаданных по категориям и папкам.
 - [x] Встроенный анимированный гид, пауза, главы, повтор, reduced motion; существующая область не изменяется.
 - [x] Наблюдаемую группу можно открыть в Проводнике или проанализировать по метаданным: возраст изменения, типы файлов, возможный владелец по маркеру пути. Не ИИ, не оценка безопасного удаления.
-- [ ] Следующий существенный gate: P1.4, затем P1.5–P1.6. Не расширять R0 в параллельное production-ядро. [Интеллектуальный слой и очистка — критерии](INTELLIGENCE_AND_CLEANUP.md).
+- [ ] Следующий существенный gate: P1.5, затем P1.6. Не расширять R0 в параллельное production-ядро. [Интеллектуальный слой и очистка — критерии](INTELLIGENCE_AND_CLEANUP.md).
 
 ## P1 — контракт и вычисления (в работе)
 1. [x] P1.1 SnapshotV1 (25/25 PASS, tsc exit 0): strict typed schema, limits, validated DFS index, coverage, scope identity, fixture. Unit tests: malformed schema, root/order/duplicate, negative/fractional size, traversal, missing capability, max entries.
 2. [x] P1.2 deterministic diff: 28 новых core tests + 1 native owned fixture PASS, 54/54 всего, tsc exit 0; 7/7 delta demo UI, 11/11 main UI. Complete compatible only, ID-first, hardlinks and shared allocation, move+grow, path reuse, type replacement, exact reconciliation. Native +98304 на общей fixture совпадает с прежними независимо зафиксированными измерениями; Opus/P0 не перезапускались как часть этой проверки.
 3. [x] P1.3 rules + report: 23 new core tests, 77/77 core overall, strict tsc PASS. Fixed owner/purpose markers, protected override, evidence + confidence, exact observed bytes/count and mtime buckets, explicit ambiguity/unknown and redacted JSON. No model or deletion assessment. Actual app identity, documented maintenance and active versions remain unverified; P1.6 integration pending.
-4. P1.4 local CLI adapter: Windows guarded enumeration; actual NTFS fixture with root/ancestor/child junction, hardlink, sparse, denied/abort/cap; no elevation, no cloud hydration. Run two processes against same directory.
+4. [x] P1.4 local CLI adapter: 20/20 applicable new tests (13 protocol + 7 actual Windows NTFS; 1 non-Windows test skipped on Windows), 142/142 applicable checks overall, tsc PASS. Guarded relative handle enumeration, native identity and allocation, hardlink/sparse, root/ancestor/child junction, denied/abort/cap, concurrent independent scans, observed root replacement. No elevation or file-data reads by collector; real provider hydration test remains pending. [Contract and limitations](WINDOWS_COLLECTOR.md).
 5. P1.5 history: atomic versioned gzip snapshot store; quota + retention, partial never becomes baseline; crash/corruption and directory containment tests.
 6. P1.6 connect AnalysisView to UI; first run, history selection, explain, actual map. Native run from own test folder first. Gate: all core + Windows regressions, UI smoke, 0 file-content reads, 0 user-file writes, 0 external requests. Release v0.2.0.
 

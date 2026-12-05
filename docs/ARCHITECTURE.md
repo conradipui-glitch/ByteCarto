@@ -75,3 +75,8 @@ Versioning: main stays runnable; scoped commits, then feature branches for integ
 - Protected scope markers and sensitive names override candidate classification. No rule is proof of safe deletion or verified application identity. Age means modification, not usage. Unknown is an explicit result, not junk.
 - Aggregate report version and ruleset independent of snapshot/delta schema. Groups preserve observed apparent bytes and file counts; age buckets conserve them too. Omitted raw paths, IDs, ordinals and exact times; no external model or transport. Groups may disclose broad storage conventions; export is not proof of anonymization.
 - P1.3 uses only observed metadata and directory segments below the selected root. Suffixes/metadata outside the selected root are not available; never infer context from opaque IDs. Verified manifest/app maintenance, root context and physical allocation policy require subsequent stages.
+
+## ADR-004 — P1.4, native NTFS metadata adapter
+- A dedicated Windows helper emits bounded private observations; Node validates/normalizes into the existing SnapshotV1 contract. Scope is explicit local fixed NTFS directory; no UI fork or disk persistence. Handle-relative opens and directory enumeration; guarded root, ancestors and children; no data-stream reads or elevation.
+- Native identity (volume + 128-bit ID + creation timestamp), standard size/link/allocation and sparse/compression information; incomplete observations block authoritative comparison. No VSS, direct cloud-provider proof or reclaim estimate. [Collector contract, limitations and test procedure](WINDOWS_COLLECTOR.md).
+- The next gate is atomic snapshot history P1.5, then P1.6 integration.

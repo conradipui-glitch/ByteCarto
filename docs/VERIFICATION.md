@@ -25,3 +25,24 @@ Windows Node 24.14.0, installed TypeScript compiler and Edge, no new dependencie
 Windows REACHMAN Node 24.14.0: **77/77 core tests** (54 prior + 23 new); strict TypeScript noEmit exit 0. Linux scratch Node 24.22.3: 77/77 core. The first isolated run lacked the existing delta fixture helper and a synthetic age produced a negative epoch; restored the helper from the baseline commit and corrected the fictional clock, then reran successfully. New tests include exact segment/case rules, conflicting owners/purposes, protected sessions/credentials/Git/system directories, model cache vs ordinary cache, offline content, version/dependency candidates, no inferred scope ancestors, unknown, non-file exclusions, coverage, age boundaries, shared alias apparent accounting, privacy, immutability and deterministic seeded replay (25 trees × 80 files). All groups and age buckets conserve observed logical bytes and file counts. Example: 14 synthetic files, 17,475,000 apparent bytes, no claim of physical reclamation.
 
 Windows regressions: **2/2** local API/worker; **12/12** native UI; **13/13** MLP browser UI; **11/11** main UI; **7/7** delta UI. **122 checks total** on Windows. All six commands exited 0; git diff --check exit 0 (normal LF/CRLF warning). Browser regressions report no JS errors or remote requests. No new dependencies, no contents read by the classifier, no personal file inventory committed. The rule registry is a conservative convention-based baseline, not vendor-verified app identity or safe-cleanup policy. The report excludes raw paths, names, local ordinals, exact dates and identities; disclosure of aggregate storage conventions remains possible. Classifier not yet wired into the live UI or a durable collector. No model selected, no cleanup executor, no physical reclaim estimate. Group cardinality and large-catalog RSS benchmarks remain P2.
+
+## P1.4 — native Windows metadata collector (2026-12-06)
+
+Windows REACHMAN, x64 Windows PowerShell 5.1.22621.4391, Node 24.14.0, local NTFS. New standalone acceptance: **20/20 applicable tests**, 1 Linux-only test intentionally skipped (13 protocol tests + 7 real NTFS suites). Full core run: **97/97 applicable** (previous 77 + 20), 1 platform skip; strict TypeScript noEmit exit 0. Linux scratch: 91/91 applicable, 7 actual NTFS suites intentionally skipped. Test fixtures are owned, randomly named temporary trees, not a scan of personal data. No package installation, execution-policy changes or privilege elevation.
+
+Real NTFS measurement (bytes), independently checked with Node stat blocks for regular and sparse files:
+
+| Metric | Observed |
+|---|---:|
+| Apparent size | 8,421,376 |
+| Unique logical size | 8,404,992 |
+| Allocated bytes | 81,920 |
+| Sparse file apparent | 8,388,608 |
+| Sparse file allocated | 65,536 |
+| External-linked allocation | 16,384 |
+
+Two independent helper processes produced equal root/file IDs for a stable tree; P1.2 observed rename+growth and correct delta. Child junction outside scope excluded, root/ancestor junction refused, ACL-denied subtree partial, entry/depth limits partial and exact-fit allowed, cooperative abort cannot publish a complete snapshot, actual root rename during 1,200-file collection prevents a trusted baseline. Report redaction and strict private protocol validated independently; offline/recall handling tested as guard/protocol, **not** with a real cloud provider. No physical *reclaimable* estimate. See [collector contract](WINDOWS_COLLECTOR.md).
+
+During development the PowerShell compiler's direct source-path mode failed with access denied; normal bundled-source compilation via its TypeDefinition API worked (no policy or AV changes). C# 5 required an explicit signed/unsigned cast. On this Win build a directory-only create option combined with no-recall and ReOpenFile list call returned invalid parameter; final type-neutral attribute-only relative opens and empty-relative-name listing on a checked directory kept no-follow/no-recall guards and passed the native suite. Initial failures were not counted as passes. Remaining limitations: no VSS atomic snapshot, provider-specific cloud behavior and Win10/other builds not verified, JS lowercase is not full NTFS collation, no 500k resource benchmark yet. No integration into current UI until P1.6.
+
+Full Windows regression: **2/2** local preview API/worker; **12/12** native UI; **13/13** MLP browser UI; **11/11** main UI; **7/7** delta UI — **142 applicable checks passed** overall, no failures, one platform-only skip. All commands (core, tsc, local, four UI/regression suites, git diff --check) exited 0; existing LF/CRLF conversion warning only. No UI source changes; browser checks observed no JS exceptions or external page requests.

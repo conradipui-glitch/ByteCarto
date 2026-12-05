@@ -7,13 +7,13 @@
   <a class="brand" href="mlp.html"><span class="brand-mark"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M5 13 21 5l16 8-16 8zM5 21l16 8 16-8M5 29l16 8 16-8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21" cy="13" r="2" fill="currentColor"/></svg></span><span>ByteCarto<small>Твой цифровой порядок</small></span></a>
   <div class="nav-caption">ПРОСТРАНСТВО</div>
   <nav aria-label="Разделы"><button id="nav-clean" class="nav active"><span aria-hidden="true">✦</span> Освободить место</button><button id="nav-growth" class="nav"><span aria-hidden="true">↗</span> Что изменилось</button></nav>
-  <div class="rail-bottom"><div class="local"><i></i><div><b>Данные остаются у тебя</b><small>Без отправки файлов</small></div></div><a class="lab" href="p1.2.html">⌘ &nbsp; Техническая лаборатория ↗</a><button id="native-stop" class="text-btn" hidden>Завершить локальный сеанс</button><div class="version">MLP · UX preview 0.2</div></div>
+  <div class="rail-bottom"><div class="local"><i></i><div><b>Данные остаются у тебя</b><small>Без отправки файлов</small></div></div><a class="lab" href="p1.2.html">⌘ &nbsp; Техническая лаборатория ↗</a><button id="native-stop" class="text-btn" hidden>Завершить локальный сеанс</button><div class="version">MLP · UX preview 0.3</div></div>
 </aside>
 <main>
 <header class="topbar"><div class="crumb">Моё пространство <span>/</span> <b id="page-name">Освободить место</b></div><div class="top-controls"><span class="pill" id="source-badge"><i></i> Демонстрация</span><label class="skin-picker" title="Выбрать помощника"><span>Помощник</span><select id="skin" aria-label="Выбрать помощника"><option value="robot">Картограф</option><option value="raccoon">Енот</option></select></label><button id="winter" class="icon-btn" title="Зимнее оформление" aria-label="Зимнее оформление" aria-pressed="false">❄</button><button id="theme" class="icon-btn" title="Переключить тему" aria-label="Переключить тему">☾</button></div></header>
 <div id="setup" class="screen">
   <section class="hero">
-    <div><div class="eyebrow"><span class="spark">✦</span> НАВЕДЁМ ПОРЯДОК</div><h1>Больше места.<br><em>Меньше забот.</em></h1><p>Найдём, что занимает место, и разберёмся, что с этим делать. Ничего не удаляем без тебя.</p><div class="source-row"><span class="drive-icon">▤</span><div><b id="source-name">Демо-диск</b><small id="source-desc">Пример на вымышленных файлах</small></div><select id="places" aria-label="Выбрать диск или место" hidden><option value="">Диски и папки</option></select><button class="text-btn" id="pick-folder">Выбрать папку ↗</button><button class="text-btn" id="demo-reset" hidden>Вернуть демо</button></div><div id="collect-status" class="collect-status" hidden><div class="collect-head"><b id="collect-message" role="status">Собираю список файлов…</b><button class="text-btn" id="cancel-collect">Отменить</button></div><div class="collect-track"><div id="collect-fill"></div></div><small id="collect-count"></small></div><input id="folder" type="file" webkitdirectory multiple hidden></div>
+    <div><div class="eyebrow"><span class="spark">✦</span> НАВЕДЁМ ПОРЯДОК</div><h1>Больше места.<br><em>Меньше забот.</em></h1><p>Найдём, что занимает место, и разберёмся, что с этим делать. Ничего не удаляем без тебя.</p><div class="source-row"><span class="drive-icon">▤</span><div><b id="source-name">Демо-диск</b><small id="source-desc">Пример на вымышленных файлах</small></div><button class="text-btn" id="pick-folder">Выбрать папку ↗</button><button class="text-btn" id="demo-reset" hidden>Вернуть демо</button></div><div id="scope-tags" class="scope-tags" hidden></div><div id="collect-status" class="collect-status" hidden><div class="collect-head"><b id="collect-message" role="status">Собираю список файлов…</b><button class="text-btn" id="cancel-collect">Отменить</button></div><div class="collect-track"><div id="collect-fill"></div></div><small id="collect-count"></small></div><input id="folder" type="file" webkitdirectory multiple hidden></div>
     <div class="hero-art" id="setup-art" aria-hidden="true">
       <svg viewBox="0 0 440 250" class="terrain"><defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#90d5fd"/><stop offset="1" stop-color="#477eea"/></linearGradient><linearGradient id="land"><stop stop-color="#e2effd"/><stop offset="1" stop-color="#f8fcff"/></linearGradient></defs>
       <path d="M32 132 212 36 411 132 228 231z" fill="#6995de" opacity=".17" transform="translate(0 11)"/><path d="M32 127 212 31 411 127 228 226z" fill="url(#land)" stroke="#b1c9e8"/>
@@ -66,6 +66,18 @@
 </div>
 <noscript>Для интерактивной проверки нужен JavaScript.</noscript>
 </main></div>
+<dialog id="scope-dialog" class="scope-dialog" aria-labelledby="scope-title">
+  <header class="scope-header"><div><div class="eyebrow"><span class="spark">✦</span> ОБЛАСТЬ ПРОВЕРКИ</div><h2 id="scope-title">Что будем исследовать?</h2><p>Отметь нужные диски или папки. Ничего не сканируется до подтверждения.</p></div><button id="scope-close" class="icon-btn" type="button" aria-label="Закрыть выбор">×</button></header>
+  <div class="scope-main">
+    <section class="scope-browser"><div class="scope-nav"><button id="scope-home" class="text-btn" hidden>← Все места</button><button id="scope-back" class="text-btn" hidden>← Назад</button><span id="scope-location">Доступные места</span></div>
+      <div id="scope-list" class="scope-list" aria-live="polite"></div><button id="scope-more" class="text-btn" hidden>Показать ещё папки →</button>
+    </section>
+    <aside class="scope-chosen"><div class="scope-chosen-head"><h3>Выбрано <span id="scope-count">0</span></h3><button id="scope-clear" class="text-btn">Снять всё</button></div><div id="scope-selected" class="scope-selected"></div>
+      <div class="scope-hint">Если выбран весь диск или родительская папка, вложенные папки уже входят в область. Повторно считать их не будем.</div>
+    </aside>
+  </div>
+  <div class="scope-footer"><div><strong id="scope-confirm-label">Ничего не выбрано</strong><small>Проверка только читает метаданные.</small></div><button id="scope-cancel" class="secondary" type="button">Отмена</button><button id="scope-apply" class="primary" type="button" disabled>Подтвердить и начать сбор <span>→</span></button></div>
+</dialog>
 <script src="mlp-rules.js"></script>
 <script src="mlp.js"></script>
 </body></html>

@@ -10,7 +10,7 @@ const here=path.dirname(fileURLToPath(import.meta.url));
 const script=path.join(here,'..','scripts','native-preview.mjs');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function waitFor(fn,timeout=20000){const t=Date.now();while(Date.now()-t<timeout){const r=await fn();if(r)return r;await sleep(50)}throw Error('Timed out')}
-test('native local preview: guarded source, progress, pagination, selection target, cancellation and reset',async()=>{
+test('native local preview: explicit browse, multi-root, overlap, progress, pagination, selection target, cancellation and reset',async()=>{
   const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'bytecarto-native-test-'));
   const owned=path.join(tmp,'owned'),outside=path.join(tmp,'outside');
   let child;
@@ -28,12 +28,23 @@ test('native local preview: guarded source, progress, pagination, selection targ
     assert.equal((await request('status',{}, {'X-ByteCarto-Token':'wrong'})).status,403);
     assert.equal((await request('status',{}, {Origin:'https://example.test'})).status,403);
     assert.equal((await fetch(origin+'/../package.json')).status,403);
-    assert.equal((await request('place',{id:'not-authorized',path:outside})).status,400);
-    assert.equal((await invoke('places')).length,1);
-    let status=await invoke('place',{id:'fixture'});
+    assert.equal((await request('scope',{ids:['not-authorized'],path:outside})).status,400);
+    const places=await invoke('places');assert.equal(places.length,1);assert.equal((await invoke('status')).state,'idle');
+    const listing=await invoke('browse',{id:'fixture'});assert.equal((await invoke('status')).state,'idle');
+    const cache=listing.folders.find(x=>x.label==='cache'),project=listing.folders.find(x=>x.label==='node_modules');
+    assert.ok(cache&&project);assert.ok(!listing.folders.some(x=>x.label==='ordinary.txt'));
+    assert.equal((await request('browse',{id:'not-authorized',path:outside})).status,400);
+    const nested=await invoke('browse',{id:cache.id});assert.ok(!nested.folders.some(x=>x.label==='linked'));
+    assert.equal((await invoke('status')).state,'idle');assert.equal((await request('scope',{ids:[]})).status,400);
+    let status=await invoke('scope',{ids:[cache.id,project.id]});
+    const multiId=status.id;const multi=await waitFor(async()=>{const j=await invoke('status');return j.id===multiId&&j.state==='ready'?j:null});
+    assert.equal(multi.roots.length,2);assert.equal(multi.seen,122);assert.equal(multi.totals.cache.count,121);assert.equal(multi.totals.projects.count,1);
+    const projectRows=await invoke('page',{id:multiId,cat:'projects',offset:0});assert.equal(projectRows[0].rootIndex,1);assert.equal((await invoke('reveal',{id:multiId,fileId:projectRows[0].id})).checked,true);
+    await invoke('cancel',{id:multiId});
+    status=await invoke('scope',{ids:['fixture',cache.id,project.id,'fixture']});
     assert.equal(status.state,'collecting');const first=status.id;
     await invoke('cancel',{id:first});assert.equal((await invoke('status')).state,'idle');
-    status=await invoke('place',{id:'fixture'});assert.notEqual(status.id,first);
+    status=await invoke('scope',{ids:['fixture',cache.id,project.id,'fixture']});assert.equal(status.roots.length,1);assert.notEqual(status.id,first);
     await invoke('cancel',{id:first}); // old cancellation cannot cancel replacement
     const id=status.id;status=await waitFor(async()=>{const j=await invoke('status');assert.equal(j.id,id);return j.state==='ready'?j:null});
     assert.equal(status.seen,123);assert.equal(status.totals.cache.count,121);assert.equal(status.totals.cache.size,121*122/2);assert.equal(status.totals.projects.count,1);assert.equal(status.totals.large.count,0);

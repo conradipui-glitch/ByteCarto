@@ -19,6 +19,12 @@
 - [ ] P1.4 production guards: Win32 reparse/cloud attributes, reliable identity, real NTFS sparse/hardlinks, 10k/100k/500k benchmarks, quota and correctness. Не считать локальный preview готовым production-сканером.
 - [ ] P2: Windows Search SystemIndex seed + provenance/coverage, SQLite metadata catalog, local optional semantic embeddings; USN/watcher incremental service with opt-in, quotas, resume, stop; see [LOCAL_PREVIEW](LOCAL_PREVIEW.md).
 
+## R0d — явный выбор области (Windows preview)
+- [x] Нет источника и сканирования по умолчанию. Встроенный навигатор вместо фонового системного диалога: просмотр → галочки → подтверждение; отмена диалога не запускает сбор и не блокирует повторный выбор.
+- [x] Диски, все локальные диски, профиль пользователя, AppData Local/Roaming, временные папки; независимые папки выбираются одновременно, родитель поглощает вложенные. Worker последовательно обходит нормализованные корни; Explorer проверяет принадлежность соответствующему корню.
+- [x] 2/2 API/worker и 8/8 native UI, включая пустой старт, повторное открытие, выбор/отмену, два корня, отсутствие двойного подсчёта и повторный сбор. Не сканировать диск автоматически.
+- [ ] Карта пространства: отдельные переключаемые виды (treemap, компактный граф кластеров и сезонное дерево/ёлка), только поверх настоящего агрегированного снимка. Нагрузка ограничена, раскрытие по уровням, подписанные узлы, размер/число папок, видимая неполнота. Не подменять основной сценарий очистки визуализацией.
+
 ## P1 — контракт и вычисления (в работе)
 1. [x] P1.1 SnapshotV1 (25/25 PASS, tsc exit 0): strict typed schema, limits, validated DFS index, coverage, scope identity, fixture. Unit tests: malformed schema, root/order/duplicate, negative/fractional size, traversal, missing capability, max entries.
 2. [x] P1.2 deterministic diff: 28 новых core tests + 1 native owned fixture PASS, 54/54 всего, tsc exit 0; 7/7 delta demo UI, 11/11 main UI. Complete compatible only, ID-first, hardlinks and shared allocation, move+grow, path reuse, type replacement, exact reconciliation. Native +98304 на общей fixture совпадает с прежними независимо зафиксированными измерениями; Opus/P0 не перезапускались как часть этой проверки.

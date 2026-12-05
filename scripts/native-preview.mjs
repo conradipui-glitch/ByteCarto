@@ -15,7 +15,8 @@ const fixture=fixtureArg>=0&&process.argv[fixtureArg+1]?path.resolve(process.arg
 const noOpen=process.argv.includes('--no-open');
 const platformScript=path.join(here,'native-platform.ps1');
 const powershell=process.platform==='win32'?path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe'):null;
-let active=null, generation=0, picker=false, pickerGeneration=0, places=new Map(), locationList=null, lastActivity=Date.now();
+let active=null, generation=0, places=new Map(), locationList=null, lastActivity=Date.now();
+const dynamicByPath=new Map();
 const pending=new Map();let seq=0, shutting=false;
 const initialStatus=()=>({state:'idle',seen:0,directories:0,skipped:0,inaccessible:0,totals:{},partial:false});
 const norm=s=>process.platform==='win32'?s.toLowerCase():s;
@@ -23,40 +24,87 @@ function eq(a,b){return norm(path.resolve(a))===norm(path.resolve(b))}
 function within(base,p){const rel=path.relative(base,p);return rel!==''&&rel!=='..'&&!rel.startsWith('..'+path.sep)&&!path.isAbsolute(rel)}
 async function platform(mode){
   if(!powershell)throw Error('Windows only');
-  const {stdout}=await exec(powershell,['-NoLogo','-NoProfile','-NonInteractive','-STA','-File',platformScript,mode],{encoding:'utf8',windowsHide:true,maxBuffer:256*1024,timeout:mode==='pick'?180_000:15_000});
+  const {stdout}=await exec(powershell,['-NoLogo','-NoProfile','-NonInteractive','-STA','-File',platformScript,mode],{encoding:'utf8',windowsHide:true,maxBuffer:256*1024,timeout:15_000});
   return JSON.parse(stdout.replace(/^\uFEFF/,'').trim());
 }
+const display=item=>({id:item.id,label:item.label,path:item.path,kind:item.kind,description:item.description||''});
+function localRoot(p){return typeof p==='string'&&path.isAbsolute(p)&&p.length<=32760&&(process.platform!=='win32'||/^[A-Za-z]:[\\/]/.test(p))}
 async function loadPlaces(){
   if(locationList)return locationList;
   const items=[];
-  if(fixture){items.push({id:'fixture',path:fixture,label:'Тестовая папка'})}
+  if(fixture){items.push({id:'fixture',path:fixture,label:'Тестовая папка',kind:'disk',description:'Синтетическая область проверки'})}
   else if(process.platform==='win32'){
     const rows=await platform('places');
-    const names={DesktopDirectory:'Рабочий стол',MyDocuments:'Документы',UserProfile:'Моя папка'};
-    for(const row of rows||[]){if(typeof row.path==='string'&&path.isAbsolute(row.path))items.push({id:row.id,path:row.path,label:names[row.id]||'Диск '+row.id})}
+    const names={
+      UserProfile:['Папка пользователя','Все личные данные, включая AppData'],
+      LocalApplicationData:['AppData · Local','Кэши, модели, данные приложений'],
+      ApplicationData:['AppData · Roaming','Настройки и данные приложений'],
+      UserTemp:['Временные файлы пользователя','Временные данные текущей учётной записи'],
+      WindowsTemp:['Временные файлы Windows','Возможны ограничения доступа']
+    };
+    for(const row of rows||[]){
+      if(!localRoot(row.path))continue;
+      const name=names[row.id]||['Диск '+row.id.replace(/[\\/]+$/,''),'Проверить весь диск'];
+      items.push({id:row.id,path:path.resolve(row.path),label:name[0],kind:row.kind==='disk'?'disk':'quick',description:name[1]});
+    }
   }
-  places=new Map(items.map(item=>[item.id,item]));locationList=items.map(({id,label})=>({id,label}));return locationList;
+  // Existing browse IDs stay valid; only initial places are refreshed at session start.
+  for(const item of items)places.set(item.id,item);
+  locationList=items.map(display);return locationList;
+}
+function registerFolder(abs){
+  const k=norm(path.resolve(abs));if(dynamicByPath.has(k))return places.get(dynamicByPath.get(k));
+  // Limit navigation registry to avoid unbounded session RAM.
+  if(dynamicByPath.size>=10000)throw Error('Достигнут лимит выбора папок. Перезапусти локальный сеанс.');
+  const item={id:'folder-'+randomBytes(12).toString('hex'),path:abs,label:path.basename(abs),kind:'folder'};
+  dynamicByPath.set(k,item.id);places.set(item.id,item);return item;
+}
+async function browseFolder(id,offset=0){
+  await loadPlaces();const item=places.get(id);if(!item)throw Error('Место не найдено.');
+  if(!Number.isInteger(offset)||offset<0||offset>10000)throw Error('Некорректная страница папок.');
+  const st=await fs.lstat(item.path);
+  if(!st.isDirectory()||st.isSymbolicLink()||!eq(await fs.realpath(item.path),item.path))throw Error('Папка недоступна или является ссылкой.');
+  const dir=await fs.opendir(item.path),rows=[];let visited=0,matched=0,more=false,capped=false;
+  try{
+    for await(const entry of dir){
+      if(++visited>100000){capped=true;break}
+      if(!entry.isDirectory()||entry.isSymbolicLink())continue;
+      if(matched++<offset)continue;
+      if(rows.length===100){more=true;break}
+      const abs=path.join(item.path,entry.name);if(!within(item.path,abs))continue;
+      rows.push(display(registerFolder(abs)));
+    }
+  }finally{try{await dir.close()}catch{}}
+  return {location:display(item),folders:rows,more,nextOffset:offset+rows.length,capped};
+}
+async function scopeRoots(ids){
+  if(!Array.isArray(ids)||ids.length===0||ids.length>64||ids.some(x=>typeof x!=='string'))throw Error('Выбери от 1 до 64 папок или дисков.');
+  await loadPlaces();
+  const items=ids.map(id=>{const p=places.get(id);if(!p||!localRoot(p.path))throw Error('Место не найдено.');return p});
+  const sorted=[...new Map(items.map(p=>[norm(path.resolve(p.path)),p])).values()].sort((a,b)=>a.path.length-b.path.length);
+  const roots=[];for(const p of sorted)if(!roots.some(r=>eq(r.path,p.path)||within(r.path,p.path)))roots.push(p);
+  return roots;
 }
 function stopJob(){
   generation++;
   const previous=active;active=null;
   if(previous){for(const [id,p] of pending){if(p.job===previous.id){pending.delete(id);p.reject(Error('Проверка отменена'))}}void previous.worker.terminate().catch(()=>{})}
 }
-function startJob(rootPath){
-  if(typeof rootPath!=='string'||!path.isAbsolute(rootPath)||rootPath.length>32760)throw Error('Некорректная папка');
-  if(process.platform==='win32'&&(!/^[A-Za-z]:[\\/]/.test(rootPath)||rootPath.startsWith('\\\\')))throw Error('Только локальные пути Windows.');
+function startJob(items){
   stopJob();
-  const id=++generation, abs=path.resolve(rootPath),worker=new Worker(new URL('./native-worker.mjs',import.meta.url),{workerData:{root:abs}});
-  const job={id,root:abs,worker,status:{...initialStatus(),state:'collecting',id,root:abs}};
+  const id=++generation, roots=items.map(x=>path.resolve(x.path)), labels=items.map(display);
+  const title=items.length===1?items[0].label:items.length+' места';
+  const worker=new Worker(new URL('./native-worker.mjs',import.meta.url),{workerData:{roots}});
+  const job={id,roots,worker,status:{...initialStatus(),state:'collecting',id,root:title,roots,locations:labels}};
   active=job;
   worker.on('message',m=>{
     if(active!==job)return;
-    if(m.type==='progress'||m.type==='done'){const {type,...data}=m;job.status={...data,state:type==='done'?'ready':'collecting',id,root:abs}}
+    if(m.type==='progress'||m.type==='done'){const {type,...data}=m;job.status={...data,state:type==='done'?'ready':'collecting',id,root:title,roots,locations:labels}}
     else if(m.type==='failed'){job.status={...job.status,state:'error',message:m.message};void worker.terminate().catch(()=>{})}
     else if(m.type==='response'){const p=pending.get(m.request);if(p&&p.job===id){pending.delete(m.request);m.error?p.reject(Error('Неверный запрос')):p.resolve(m.value)}}
   });
-  worker.on('error',()=>{if(active===job)job.status={...job.status,state:'error',message:'Сканер остановился. Выбери папку ещё раз.'}});
-  worker.on('exit',code=>{if(active===job&&job.status.state==='collecting')job.status={...job.status,state:'error',message:'Сбор файлов прерван.'}});
+  worker.on('error',()=>{if(active===job)job.status={...job.status,state:'error',message:'Сканер остановился. Выбери область ещё раз.'}});
+  worker.on('exit',()=>{if(active===job&&job.status.state==='collecting')job.status={...job.status,state:'error',message:'Сбор файлов прерван.'}});
   return job.status;
 }
 async function ask(job,data){
@@ -72,8 +120,9 @@ function getJob(id){if(!active||active.id!==id)throw Error('Этот снимо�
 async function reveal(job,id){
   const row=await ask(job,{type:'lookup',id});
   if(!row)throw Error('Файл не найден в выбранном снимке.');
-  const abs=path.resolve(job.root,row.path);
-  if(!within(job.root,abs)||!eq(await fs.realpath(job.root),job.root))throw Error('Путь больше не принадлежит выбранной папке.');
+  const root=job.roots[row.rootIndex];if(!root)throw Error('Неизвестный источник файла.');
+  const abs=path.resolve(root,row.path);
+  if(!within(root,abs)||!eq(await fs.realpath(root),root))throw Error('Путь больше не принадлежит выбранной папке.');
   const file=await fs.lstat(abs);
   if(!file.isFile()||file.isSymbolicLink()||!eq(await fs.realpath(abs),abs)||active!==job)throw Error('Файл перемещён, недоступен или является ссылкой.');
   if(fixture)return {checked:true,opened:false}; // test verifies target resolution, no Explorer launched
@@ -104,13 +153,9 @@ const server=http.createServer(async(req,res)=>{
     switch(url.pathname){
       case '/api/places': value=await loadPlaces();break;
       case '/api/status': value=active?.status||initialStatus();break;
-      case '/api/place':{if(picker)throw Error('Сначала закрой выбор папки.');await loadPlaces();const item=places.get(body.id);if(!item)throw Error('Место не найдено.');value=startJob(item.path);break;}
-      case '/api/pick':{
-        if(fixture)throw Error('В тесте диалог отключён.');
-        if(picker)throw Error('Диалог уже открыт.');
-        picker=true;const pickToken=++pickerGeneration;try{const picked=await platform('pick');value=pickToken===pickerGeneration&&picked?.path?startJob(picked.path):null}finally{picker=false}break;
-      }
-      case '/api/cancel':{if(body.cancelPicker)pickerGeneration++;if(active&&active.id===body.id)stopJob();value={cancelled:true};break;}
+      case '/api/browse': value=await browseFolder(body.id,body.offset??0);break;
+      case '/api/scope': value=startJob(await scopeRoots(body.ids));break;
+      case '/api/cancel':{if(active&&active.id===body.id)stopJob();value={cancelled:true};break;}
       case '/api/page':{const job=getJob(body.id);if(!['cache','large','projects'].includes(body.cat)||!Number.isInteger(body.offset)||body.offset<0)throw Error('Некорректная страница');value=await ask(job,{type:'page',cat:body.cat,offset:body.offset});break;}
       case '/api/reveal':{if(!Number.isSafeInteger(body.fileId))throw Error('Некорректный файл');value=await reveal(getJob(body.id),body.fileId);break;}
       case '/api/stop':{value={stopped:true};setTimeout(shutdown,100);break;}
@@ -130,5 +175,5 @@ server.listen(0,'127.0.0.1',()=>{
     const child=spawn(explorer,[url],{detached:true,stdio:'ignore'});child.on('error',()=>console.log('Open the preview URL manually.'));child.unref();
   }
 });
-const timer=setInterval(()=>{if(!picker&&Date.now()-lastActivity>10*60_000)shutdown()},60_000);timer.unref();
+const timer=setInterval(()=>{if(Date.now()-lastActivity>10*60_000)shutdown()},60_000);timer.unref();
 process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);

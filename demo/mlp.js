@@ -34,6 +34,8 @@
     }catch{}
   }
   const native=!!nativeToken;
+  const scopeDialog=$('scope-dialog');
+  let topPlaces=[], committedScope=[], draftScope=[], browseTrail=[], scopeRows=[], scopeNext=0, scopeMore=false, scopeCapped=false, browseEpoch=0, scopeLoading=false;
   async function api(endpoint,body={}){
     const res=await fetch('/api/'+endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-ByteCarto-Token':nativeToken},body:JSON.stringify(body)});
     const result=await res.json();if(!res.ok)throw Error(result.error||'Локальный сканер недоступен.');return result.value;
@@ -55,28 +57,28 @@
   function resetResults(){records=[];selected.clear();$('plan').hidden=true}
   function beginCollection(name,message,detail){
     const version=++collectRevision;acquiring=true;sourceReady=false;source='pending';sourceName=name;sourceCount=0;files=[];nativeStatus=null;resetResults();collectVisual(true);
-    $('source-name').textContent=name;$('source-desc').textContent='Подготовка области…';$('source-badge').replaceChildren(el('i'),document.createTextNode(' Сбор папки'));$('demo-reset').hidden=false;
+    $('source-name').textContent=name;$('source-desc').textContent='Подготовка области…';$('source-badge').replaceChildren(el('i'),document.createTextNode(' Сбор данных'));$('demo-reset').hidden=false;
     $('setup-notice').textContent='Сначала собираем метаданные. Можно изменить задачи, отменить или выбрать другую папку.';progressCollect(message,detail);taskState();return version;
   }
   function finishCollection(name,count,mode,detail){
     acquiring=false;sourceReady=true;source=mode;sourceName=name;sourceCount=count;collectVisual(false);
     $('source-name').textContent=name;$('source-desc').textContent=detail||count.toLocaleString('ru-RU')+' файлов изучено';
-    $('source-badge').replaceChildren(el('i'),document.createTextNode(mode==='demo'?' Демонстрация':mode==='native'?' Локальная папка':' Выбранная папка'));
+    $('source-badge').replaceChildren(el('i'),document.createTextNode(mode==='demo'?' Демонстрация':mode==='native'?' Локальная область':' Выбранная папка'));
     $('demo-reset').hidden=mode==='demo';
     $('setup-notice').textContent=mode==='demo'?'✦ Сначала покажем результаты и объясним их. Файлы останутся на месте.':mode==='native'?'✦ Метаданные уже собраны. Выбери задачи, затем открой результаты; повторный обход не нужен.':'✦ Анализируем только имена и размеры файлов, доступных браузеру. Их содержимое не отправляется. Открытие Проводника — в локальной версии.';
     taskState();
   }
   function failCollection(message){
     acquiring=false;sourceReady=false;source='pending';files=[];sourceCount=0;nativeStatus=null;collectVisual(false);
-    $('source-name').textContent='Папка не выбрана';$('source-desc').textContent='Можно выбрать заново';$('source-badge').replaceChildren(el('i'),document.createTextNode(' Нет папки'));
-    $('setup-notice').textContent=message;$('demo-reset').hidden=false;taskState();
+    $('source-name').textContent='Область не выбрана';$('source-desc').textContent='Выбери диски или папки';$('source-badge').replaceChildren(el('i'),document.createTextNode(' Нет области'));
+    $('setup-notice').textContent=message;$('demo-reset').hidden=false;renderSourceTags([]);taskState();
   }
   async function cancelCollection(reset=false){
-    const id=nativeStatus?.id;const version=++collectRevision;sourceReady=false;taskState();pickerPending=false;$('pick-folder').disabled=false;$('places').disabled=false;
-    if(native){try{await api('cancel',{id,cancelPicker:true})}catch{}}
+    const id=nativeStatus?.id;const version=++collectRevision;sourceReady=false;taskState();pickerPending=false;$('pick-folder').disabled=false;
+    if(native){try{await api('cancel',{id})}catch{}}
     if(version!==collectRevision)return;
     $('folder').value='';resetResults();
-    if(reset){files=demo;nativeStatus=null;finishCollection('Демо-диск',demo.length,'demo','Пример на вымышленных файлах')}
+    if(reset){files=demo;nativeStatus=null;renderSourceTags([]);finishCollection('Демо-диск',demo.length,'demo','Пример на вымышленных файлах')}
     else failCollection('Сбор отменён. Выбери папку заново или верни демо.');
   }
   $('cancel-collect').onclick=()=>void cancelCollection();
@@ -87,31 +89,102 @@
     while(version===collectRevision){
       $('source-name').textContent=status.root||sourceName;
       if(status.state==='ready'){
-        nativeStatus=status;finishCollection(status.root,status.seen,'native',status.seen.toLocaleString('ru-RU')+' файлов изучено'+(status.partial?' · есть пропуски':''));return;
+        nativeStatus=status;committedScope=status.locations||committedScope;renderSourceTags(committedScope);finishCollection(status.root,status.seen,'native',status.seen.toLocaleString('ru-RU')+' файлов изучено'+(status.partial?' · есть пропуски':''));return;
       }
       if(status.state==='error'||status.state==='idle'){failCollection(status.message||'Сбор остановлен. Выбери папку заново.');return}
-      progressCollect('Собираю данные из папки…',status.seen.toLocaleString('ru-RU')+' файлов · '+status.directories.toLocaleString('ru-RU')+' папок'+(status.inaccessible||status.skipped?' · пропущено '+(status.inaccessible+status.skipped):'')+' · общий объём пока неизвестен');
+      progressCollect('Собираю данные из выбранных мест…', (status.roots?.length>1&&Number.isInteger(status.currentRoot)?'Место '+(status.currentRoot+1)+' из '+status.roots.length+' · ':'')+status.seen.toLocaleString('ru-RU')+' файлов · '+status.directories.toLocaleString('ru-RU')+' папок'+(status.inaccessible||status.skipped?' · пропущено '+(status.inaccessible+status.skipped):'')+' · общий объём пока неизвестен');
       await pause(250);if(version!==collectRevision)return;
       try{const next=await api('status');if(next.id!==status.id){if(version===collectRevision)failCollection('Выбранная область изменилась. Выбери её заново.');return}status=next;nativeStatus=status}catch(e){if(version===collectRevision)failCollection(e.message);return}
     }
   }
-  async function pickNative(place){
-    if(pickerPending)return;
-    const previous=nativeStatus?.id;
-    const version=beginCollection(place?'Выбранное место':'Выбор папки…',place?'Подключаю папку…':'Открываю выбор папки…','Сбор начнётся после подтверждения местоположения.');
-    pickerPending=true;$('pick-folder').disabled=true;$('places').disabled=true;
-    try{
-      if(previous)await api('cancel',{id:previous});
-      if(version!==collectRevision)return;
-      const status=await api(place?'place':'pick',place?{id:place}:{});
-      if(version!==collectRevision){if(status?.id)void api('cancel',{id:status.id}).catch(()=>{});return}
-      if(!status){failCollection('Выбор папки отменён. Можно выбрать заново.');return}
-      void pollNative(version,status);
-    }catch(e){if(version===collectRevision)failCollection(e.message)}
-    finally{if(version===collectRevision){pickerPending=false;$('pick-folder').disabled=false;$('places').disabled=false;$('places').value=''}}
+  const normalizeScope=p=>p.replaceAll('\\','/').replace(/\/+$/,'').toLowerCase();
+  const samePlace=(a,b)=>normalizeScope(a.path)===normalizeScope(b.path);
+  const parentOf=(a,b)=>normalizeScope(b.path).startsWith(normalizeScope(a.path)+'/');
+  const covering=item=>draftScope.find(p=>parentOf(p,item));
+  const exact=item=>draftScope.find(p=>samePlace(p,item));
+  function renderSourceTags(items){
+    const box=$('scope-tags');box.replaceChildren();box.hidden=!items.length;
+    for(const p of items)box.append(el('span','scope-tag',p.label));
   }
+  function toggleScope(item,checked){
+    if(checked){
+      if(covering(item)||exact(item))return;
+      if(draftScope.length>=64&&!draftScope.some(p=>parentOf(item,p))){$('scope-confirm-label').textContent='До 64 независимых мест';return}
+      draftScope=draftScope.filter(p=>!parentOf(item,p));draftScope.push(item);
+    }else draftScope=draftScope.filter(p=>!samePlace(p,item));
+    renderScope();
+  }
+  function placeRow(item){
+    const ancestor=covering(item),selected=!!exact(item);
+    const row=el('div','scope-row');row.dataset.placeId=item.id;row.dataset.chosen=String(!!ancestor||selected);
+    const label=el('label'),check=el('input');check.type='checkbox';check.checked=selected||!!ancestor;check.disabled=!!ancestor;
+    check.setAttribute('aria-label','Выбрать '+item.label);check.onchange=()=>toggleScope(item,check.checked);
+    const icon=el('span','place-icon',item.kind==='disk'?'▤':item.kind==='quick'?'✦':'▰');
+    const text=el('span','place-text');text.append(el('b','',item.label),el('small','',item.path+(ancestor?' · Уже входит в '+ancestor.label:item.description?' · '+item.description:'')));
+    label.append(check,icon,text);const open=el('button','browse-place','Открыть →');open.setAttribute('aria-label','Открыть '+item.label);open.onclick=()=>void navigateFolder(item);
+    row.append(label,open);return row;
+  }
+  function renderScope(){
+    const list=$('scope-list'),selected=$('scope-selected');list.replaceChildren();selected.replaceChildren();
+    $('scope-count').textContent=String(draftScope.length);$('scope-apply').disabled=!draftScope.length;$('scope-clear').disabled=!draftScope.length;
+    $('scope-confirm-label').textContent=draftScope.length?'Мест для проверки: '+draftScope.length:'Ничего не выбрано';
+    if(!draftScope.length)selected.append(el('div','empty','Выбери всё, что хочешь проверить. По умолчанию ничего не выбрано.'));
+    for(const item of draftScope){const chip=el('div','scope-chip'),copy=el('span');copy.append(el('b','',item.label),el('small','',item.path));const remove=el('button','scope-remove','×');remove.setAttribute('aria-label','Убрать '+item.label);remove.onclick=()=>toggleScope(item,false);chip.append(copy,remove);selected.append(chip)}
+    const current=browseTrail.at(-1),atHome=!current;
+    $('scope-home').hidden=atHome;$('scope-back').hidden=browseTrail.length<2;$('scope-location').textContent=atHome?'Доступные места':current.path;
+    $('scope-more').hidden=atHome||!scopeMore||scopeLoading;
+    if(scopeLoading){list.append(el('p','scope-message','Открываю список папок…'));return}
+    if(atHome){
+      const disks=topPlaces.filter(p=>p.kind==='disk'),quick=topPlaces.filter(p=>p.kind==='quick');
+      if(!topPlaces.length){list.append(el('p','scope-message','Нет доступных локальных мест.'));return}
+      if(disks.length){
+        list.append(el('h4','','Диски'));
+        const all=el('div','scope-row scope-quick-all'),label=el('label'),check=el('input');check.type='checkbox';check.id='scope-all-disks';check.checked=disks.every(p=>!!exact(p));check.indeterminate=!check.checked&&disks.some(p=>!!exact(p));
+        const title=el('span','place-text');title.append(el('b','','Все локальные диски'),el('small','','Выбрать целиком · может занять время'));
+        check.onchange=()=>{if(check.checked){for(const disk of disks){draftScope=draftScope.filter(p=>!samePlace(disk,p)&&!parentOf(disk,p));draftScope.push(disk)}}else draftScope=draftScope.filter(p=>!disks.some(d=>samePlace(d,p)));renderScope()};
+        label.append(check,el('span','place-icon','▦'),title);all.append(label);list.append(all,...disks.map(placeRow));
+      }
+      if(quick.length){list.append(el('h4','','Быстрый доступ'),...quick.map(placeRow))}
+    }else{
+      list.append(el('h4','','Текущая папка'),placeRowCurrent(current),el('h4','','Вложенные папки'));
+      if(scopeRows.length)list.append(...scopeRows.map(placeRow));else list.append(el('p','scope-message','Нет доступных вложенных папок.'));
+      if(scopeCapped)list.append(el('p','scope-message','Список ограничен. Уточни область проверки.'));
+    }
+  }
+  function placeRowCurrent(item){const row=placeRow(item);row.querySelector('.browse-place').remove();return row}
+  async function openScope(){
+    if(scopeDialog.open)return;
+    draftScope=[...committedScope];browseTrail=[];scopeRows=[];scopeMore=false;scopeLoading=!topPlaces.length;scopeDialog.showModal();renderScope();
+    if(!topPlaces.length){const epoch=++browseEpoch;try{const places=await api('places');if(epoch!==browseEpoch||!scopeDialog.open)return;topPlaces=places;scopeLoading=false;renderScope()}catch(e){if(epoch!==browseEpoch)return;scopeLoading=false;renderScope();$('scope-list').append(el('p','scope-message error',e.message))}}
+  }
+  async function loadFolder(item,append=false){
+    const epoch=++browseEpoch,offset=append?scopeNext:0;scopeLoading=true;if(!append){scopeRows=[];scopeMore=false;scopeCapped=false}renderScope();
+    try{
+      const data=await api('browse',{id:item.id,offset});if(epoch!==browseEpoch||!scopeDialog.open)return;
+      scopeRows=append?[...scopeRows,...data.folders]:data.folders;scopeNext=data.nextOffset;scopeMore=data.more;scopeCapped=data.capped;scopeLoading=false;renderScope();
+    }catch(e){if(epoch!==browseEpoch||!scopeDialog.open)return;scopeLoading=false;renderScope();$('scope-list').append(el('p','scope-message error',e.message))}
+  }
+  async function navigateFolder(item){browseTrail.push(item);await loadFolder(item)}
+  function scopeHome(){browseEpoch++;browseTrail=[];scopeRows=[];scopeLoading=false;scopeMore=false;renderScope()}
+  $('scope-home').onclick=scopeHome;$('scope-back').onclick=()=>{browseTrail.pop();if(!browseTrail.length)scopeHome();else void loadFolder(browseTrail.at(-1))};
+  $('scope-more').onclick=()=>{if(browseTrail.length)void loadFolder(browseTrail.at(-1),true)};
+  $('scope-clear').onclick=()=>{draftScope=[];renderScope()};
+  $('scope-close').onclick=$('scope-cancel').onclick=()=>scopeDialog.close();
+  scopeDialog.addEventListener('close',()=>{if(scopeDialog.open)return;browseEpoch++;scopeLoading=false;scopeRows=[];browseTrail=[]});
+  $('scope-apply').onclick=async()=>{
+    if(!draftScope.length||!scopeDialog.open)return;
+    const items=[...draftScope],previous=nativeStatus?.id;committedScope=items;scopeDialog.close();
+    const title=items.length===1?items[0].label:items.length+' места';
+    const version=beginCollection(title,'Подключаю выбранные места…','Область подтверждена. Начинаю сбор метаданных.');
+    renderSourceTags(items);
+    try{
+      const status=await api('scope',{ids:items.map(p=>p.id)});
+      if(version!==collectRevision){if(status?.id)void api('cancel',{id:status.id}).catch(()=>{});return}
+      committedScope=status.locations||items;renderSourceTags(committedScope);void pollNative(version,status);
+    }catch(e){if(version===collectRevision){if(previous)void api('cancel',{id:previous}).catch(()=>{});failCollection(e.message)}}
+  };
   $('pick-folder').onclick=()=>{
-    if(native){void pickNative();return}
+    if(native){void openScope();return}
     if(pickerPending)return;
     const version=beginCollection('Выбор папки…','Ожидаю список от браузера…','Браузер готовит список до передачи ByteCarto. На этом этапе счётчик недоступен.');
     pickerPending=true;$('pick-folder').disabled=true;
@@ -140,11 +213,15 @@
   });
   async function initNative(){
     const initialRevision=collectRevision;
-    $('places').hidden=false;$('native-stop').hidden=false;
-    $('native-stop').onclick=async()=>{try{await api('stop');collectRevision++;show('setup');failCollection('Локальный сеанс завершён. Закрой вкладку.');$('pick-folder').disabled=true;$('places').disabled=true;$('demo-reset').disabled=true}catch(e){$('setup-notice').textContent=e.message}};
-    $('places').onchange=e=>{if(e.target.value)void pickNative(e.target.value)};
-    try{const locations=await api('places');for(const place of locations){const o=el('option','',place.label);o.value=place.id;$('places').append(o)};const status=await api('status');if(initialRevision===collectRevision&&(status.state==='collecting'||status.state==='ready')){const v=beginCollection(status.root,'Возобновляю просмотр…','Снимок текущего локального сеанса.');void pollNative(v,status)}}
-    catch(e){$('setup-notice').textContent='Не удалось получить список дисков. '+e.message}
+    $('pick-folder').textContent='Выбрать места ↗';$('native-stop').hidden=false;$('demo-reset').textContent='Попробовать демо';
+    failCollection('Ничего не сканируется по умолчанию. Выбери один или несколько дисков, папок или важных системных мест.');
+    $('native-stop').onclick=async()=>{try{await api('stop');collectRevision++;show('setup');failCollection('Локальный сеанс завершён. Закрой вкладку.');$('pick-folder').disabled=true;$('demo-reset').disabled=true}catch(e){$('setup-notice').textContent=e.message}};
+    try{
+      topPlaces=await api('places');const status=await api('status');
+      if(initialRevision===collectRevision&&(status.state==='collecting'||status.state==='ready')){
+        committedScope=status.locations||[];const version=beginCollection(status.root,'Возобновляю просмотр…','Снимок текущего локального сеанса.');renderSourceTags(committedScope);void pollNative(version,status)
+      }
+    }catch(e){$('setup-notice').textContent='Не удалось получить список дисков. '+e.message}
   }
   function icon(cat){return el('span','task-icon '+cats[cat].tone,cats[cat].icon)}
   function buildStages(){ $('stages').replaceChildren(...activeTasks.map(cat=>{const row=el('div','stage-row');row.id='stage-'+cat;row.append(icon(cat),el('span','',cats[cat].name),el('strong','','Проверяем…'));return row}))}
@@ -226,7 +303,7 @@
     for(const f of items){
       const row=el('div','file-row'),label=el('label','file-check'),check=el('input');check.type='checkbox';check.checked=isSelected(ref,f.id);check.dataset.file=String(f.id);check.setAttribute('aria-label','Выбрать '+f.path);
       check.onchange=()=>{setItem(ref,f,check.checked);updateSelection()};ref.rendered.set(f.id,check);
-      const copy=el('span','file-text');copy.append(el('b','',f.path),el('small','',cats[cat].reason));
+      const copy=el('span','file-text');const displayPath=ref.remote&&nativeStatus?.roots?.[f.rootIndex]?nativeStatus.roots[f.rootIndex].replace(/[\\/]+$/,'')+'\\'+f.path:f.path;copy.append(el('b','',displayPath),el('small','',cats[cat].reason));
       label.append(check,copy);row.append(label,el('span','file-size',fmt(f.size)));
       if(ref.remote){
         const open=el('button','text-btn reveal','Проводник ↗');open.title='Открыть папку и выделить файл';

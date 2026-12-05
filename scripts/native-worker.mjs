@@ -4,7 +4,8 @@ import path from 'node:path';
 import '../demo/mlp-rules.js';
 const {classify}=globalThis.ByteCartoRules;
 const keys=['cache','large','projects'];
-const root=path.resolve(workerData.root), start=Date.now();
+const roots=(workerData.roots||[workerData.root]).map(p=>path.resolve(p)), start=Date.now();
+let currentRoot=null, completedRoots=0;
 const maxEntries=workerData.maxEntries||1_000_000, maxBytes=workerData.maxBytes||96*1024**2;
 let seen=0, directories=0, inaccessible=0, skipped=0, budget=0, entries=0, partial=false, capped=false, last=0;
 const groups=Object.fromEntries(keys.map(k=>[k,[]]));
@@ -13,7 +14,7 @@ const indexed=new Map();
 const norm=s=>process.platform==='win32'?s.toLowerCase():s;
 const eq=(a,b)=>norm(path.resolve(a))===norm(path.resolve(b));
 const contains=(base,child)=>{const rel=path.relative(base,child);return rel!==''&&!rel.startsWith('..'+path.sep)&&rel!=='..'&&!path.isAbsolute(rel)};
-function report(force=false){if(force||Date.now()-last>=120){last=Date.now();parentPort.postMessage({type:'progress',seen,directories,inaccessible,skipped,partial,totals,elapsed:Date.now()-start})}}
+function report(force=false){if(force||Date.now()-last>=120){last=Date.now();parentPort.postMessage({type:'progress',seen,directories,inaccessible,skipped,partial,totals,currentRoot,completedRoots,elapsed:Date.now()-start})}}
 async function directorySafe(dir){
   try{
     const st=await fs.lstat(dir);
@@ -24,8 +25,11 @@ async function directorySafe(dir){
 async function scan(){
   // No elevated handles or file content reads; do not follow link/junction directories.
   // Refuse roots whose lexical path resolves through an ancestor link.
-  if(!await directorySafe(root))throw Error('Папка недоступна или ведёт через ссылку.');
-  report(true);
+  let validRoots=0;
+  for(let rootIndex=0;rootIndex<roots.length&&!capped;rootIndex++){
+  const root=roots[rootIndex];currentRoot=rootIndex;
+  if(!await directorySafe(root)){report(true);continue}
+  validRoots++;report(true);
   const stack=[root];
   while(stack.length&&!capped){
     const dir=stack.pop();
@@ -58,7 +62,7 @@ async function scan(){
           const cost=item.rel.length*2+192;
           if(budget+cost>maxBytes){partial=true;capped=true;break}
           budget+=cost;
-          const row={id:seen,path:item.rel,size:item.size,cat};
+          const row={id:seen,rootIndex,path:item.rel,size:item.size,cat};
           groups[cat].push(row);indexed.set(row.id,row);totals[cat].count++;totals[cat].size+=row.size;
         }
         report();
@@ -75,8 +79,11 @@ async function scan(){
     finally{try{await handle.close()}catch{}}
     report();
   }
+  if(!capped)completedRoots++;report(true);
+  }
+  if(!validRoots)throw Error('Папка недоступна или ведёт через ссылку.');
   for(const key of keys)groups[key].sort((a,b)=>b.size-a.size||a.id-b.id);
-  report(true);parentPort.postMessage({type:'done',seen,directories,totals,inaccessible,skipped,partial,capped,elapsed:Date.now()-start});
+  report(true);parentPort.postMessage({type:'done',seen,directories,totals,inaccessible,skipped,partial,capped,currentRoot,completedRoots,elapsed:Date.now()-start});
 }
 let ready=false;
 parentPort.on('message',m=>{

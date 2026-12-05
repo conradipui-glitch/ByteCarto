@@ -13,6 +13,12 @@
 - [x] Windows Edge: 11/11 новых UI checks; 0 JS errors, 0 внешних запросов. Старые лаборатории остаются отдельно.
 - [ ] После P1.3–P1.6 подключить вычислительное ядро, native scan, сохранение истории и проверенные рекомендации. Не выдавать preview за production analyzer.
 
+## R0c — локальная проверка UX (Windows preview)
+- [x] Обратная связь от пользователя: сбор при выборе папки, новый источник не заменяется запоздавшим старым, счётчик на этапе сбора, помощник, отмена, реальный локальный выбор места и открытие в Проводнике.
+- [x] Worker / локальный loopback API с сессионным токеном; индикатор неопределённого прогресса, ограниченные ресурсы; постранично, переиспользуемый снимок в памяти. 2/2 API/worker и 6/6 native UI, 11/11 file UI.
+- [ ] P1.4 production guards: Win32 reparse/cloud attributes, reliable identity, real NTFS sparse/hardlinks, 10k/100k/500k benchmarks, quota and correctness. Не считать локальный preview готовым production-сканером.
+- [ ] P2: Windows Search SystemIndex seed + provenance/coverage, SQLite metadata catalog, local optional semantic embeddings; USN/watcher incremental service with opt-in, quotas, resume, stop; see [LOCAL_PREVIEW](LOCAL_PREVIEW.md).
+
 ## P1 — контракт и вычисления (в работе)
 1. [x] P1.1 SnapshotV1 (25/25 PASS, tsc exit 0): strict typed schema, limits, validated DFS index, coverage, scope identity, fixture. Unit tests: malformed schema, root/order/duplicate, negative/fractional size, traversal, missing capability, max entries.
 2. [x] P1.2 deterministic diff: 28 новых core tests + 1 native owned fixture PASS, 54/54 всего, tsc exit 0; 7/7 delta demo UI, 11/11 main UI. Complete compatible only, ID-first, hardlinks and shared allocation, move+grow, path reuse, type replacement, exact reconciliation. Native +98304 на общей fixture совпадает с прежними независимо зафиксированными измерениями; Opus/P0 не перезапускались как часть этой проверки.

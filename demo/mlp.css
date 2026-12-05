@@ -6,3 +6,20 @@
 @media(max-width:1050px){.app{grid-template-columns:205px minmax(0,1fr)}main{padding:0 22px 24px}.rail{padding:24px 12px}.brand{font-size:21px;padding-left:5px}.hero,.scan-hero{padding:23px}.skin-picker>span{display:none}.topbar{height:66px}.hero-art{min-height:190px}.task{padding:13px;gap:9px}.task-icon{width:36px;height:36px;font-size:24px}}
 @media(max-width:760px){.app{display:block}.rail{height:auto;position:static;padding:13px 14px;display:flex;flex-direction:row;align-items:center;gap:10px;border-right:0;border-bottom:1px solid var(--line);flex-wrap:wrap}.brand{padding:0;font-size:19px;gap:7px}.brand-mark{width:35px;height:35px;flex-basis:35px}.brand small,.nav-caption,.rail-bottom{display:none}nav{display:flex;gap:6px}.nav{width:auto;padding:7px 9px;margin:0;font-size:11px;gap:5px}.nav span{width:16px;height:16px;font-size:16px}main{padding:0 14px 20px}.topbar{height:auto;min-height:60px;flex-wrap:wrap;padding:9px 0}.crumb{font-size:10px}.top-controls{gap:5px}.hero,.scan-hero,.result-hero{grid-template-columns:1fr;padding:20px;gap:6px}.hero-art{height:190px;min-height:0}.terrain{height:170px}.hero h1,.scan-copy h1{font-size:36px}.cards{grid-template-columns:1fr}.task{min-height:80px}.result-art{display:none}.section-head{align-items:flex-start}.panel{padding:14px}.action{flex-wrap:wrap;align-items:flex-start}.action .primary{margin-left:auto}.group-head{gap:6px;padding:10px}.group-toggle{gap:6px}.group-toggle .task-icon{display:none}.file-row{padding-left:10px}.result-metrics{gap:15px}.result-metrics strong{font-size:25px}.robot-scene svg{height:225px}.skin-picker select{max-width:115px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+/* Acquisition is separate from task analysis. Unknown total is never a fake percentage. */
+.collect-status{margin-top:13px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel);max-width:530px}
+.collect-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
+.collect-track{margin:8px 0 5px;height:7px;overflow:hidden;border-radius:10px;background:var(--line)}
+.collect-track>div{height:100%;width:35%;border-radius:10px;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .12s}
+.collect-track.indeterminate>div{animation:indeterminate 1.5s ease-in-out infinite;width:35%}
+@keyframes indeterminate{0%{translate:-100% 0}100%{translate:300% 0}}
+.collect-status small{display:block;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+#setup-art.collecting>.terrain,#setup-art.collecting>.art-caption{display:none}
+#setup-art.collecting .robot-scene{width:100%;max-width:430px}
+#places{max-width:156px}#source-name{overflow-wrap:anywhere}
+.file-row{align-items:flex-start}.file-row>.file-check{display:flex;gap:9px;min-width:0;flex:1;cursor:pointer}
+.reveal{white-space:nowrap;flex-shrink:0;font-size:11px;align-self:center;border:1px solid var(--line)}
+.file-error{color:#b86b47;font-size:11px;display:block;margin-top:3px}
+#result-coverage{margin:12px 0 0}
+#native-stop{margin:7px 0;display:block;text-align:left}
+@media(max-width:760px){#setup-art.collecting{height:220px}.file-row{flex-wrap:wrap}.reveal{margin-left:26px}}

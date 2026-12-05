@@ -8,7 +8,10 @@
     "test:ui": "node tests/ui-smoke.mjs",
     "demo:delta": "node --experimental-strip-types scripts/build-delta-demo.mjs",
     "test:delta-ui": "node tests/delta-demo-ui.mjs",
-    "test:mlp-ui": "node tests/mlp-ui.mjs"
+    "test:mlp-ui": "node tests/mlp-ui.mjs",
+    "start": "node scripts/native-preview.mjs",
+    "test:local": "node --test tests/native-preview.test.mjs",
+    "test:local-ui": "node tests/native-preview-ui.mjs"
   },
   "engines": {
     "node": ">=22.18.0"

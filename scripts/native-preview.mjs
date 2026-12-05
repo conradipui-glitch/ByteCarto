@@ -1,0 +1,134 @@
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {randomBytes,timingSafeEqual} from 'node:crypto';
+import {Worker} from 'node:worker_threads';
+import {execFile,spawn} from 'node:child_process';
+import {promisify} from 'node:util';
+const exec=promisify(execFile),here=path.dirname(fileURLToPath(import.meta.url)),root=path.join(here,'..');
+const token=randomBytes(32).toString('hex');
+const assets=new Map([['/','mlp.html'],['/mlp.html','mlp.html'],['/mlp.css','mlp.css'],['/mlp.js','mlp.js'],['/mlp-rules.js','mlp-rules.js'],['/p1.2.html','p1.2.html']]);
+const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8'};
+const fixtureArg=process.argv.indexOf('--fixture');
+const fixture=fixtureArg>=0&&process.argv[fixtureArg+1]?path.resolve(process.argv[fixtureArg+1]):null;
+const noOpen=process.argv.includes('--no-open');
+const platformScript=path.join(here,'native-platform.ps1');
+const powershell=process.platform==='win32'?path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe'):null;
+let active=null, generation=0, picker=false, pickerGeneration=0, places=new Map(), locationList=null, lastActivity=Date.now();
+const pending=new Map();let seq=0, shutting=false;
+const initialStatus=()=>({state:'idle',seen:0,directories:0,skipped:0,inaccessible:0,totals:{},partial:false});
+const norm=s=>process.platform==='win32'?s.toLowerCase():s;
+function eq(a,b){return norm(path.resolve(a))===norm(path.resolve(b))}
+function within(base,p){const rel=path.relative(base,p);return rel!==''&&rel!=='..'&&!rel.startsWith('..'+path.sep)&&!path.isAbsolute(rel)}
+async function platform(mode){
+  if(!powershell)throw Error('Windows only');
+  const {stdout}=await exec(powershell,['-NoLogo','-NoProfile','-NonInteractive','-STA','-File',platformScript,mode],{encoding:'utf8',windowsHide:true,maxBuffer:256*1024,timeout:mode==='pick'?180_000:15_000});
+  return JSON.parse(stdout.replace(/^\uFEFF/,'').trim());
+}
+async function loadPlaces(){
+  if(locationList)return locationList;
+  const items=[];
+  if(fixture){items.push({id:'fixture',path:fixture,label:'Тестовая папка'})}
+  else if(process.platform==='win32'){
+    const rows=await platform('places');
+    const names={DesktopDirectory:'Рабочий стол',MyDocuments:'Документы',UserProfile:'Моя папка'};
+    for(const row of rows||[]){if(typeof row.path==='string'&&path.isAbsolute(row.path))items.push({id:row.id,path:row.path,label:names[row.id]||'Диск '+row.id})}
+  }
+  places=new Map(items.map(item=>[item.id,item]));locationList=items.map(({id,label})=>({id,label}));return locationList;
+}
+function stopJob(){
+  generation++;
+  const previous=active;active=null;
+  if(previous){for(const [id,p] of pending){if(p.job===previous.id){pending.delete(id);p.reject(Error('Проверка отменена'))}}void previous.worker.terminate().catch(()=>{})}
+}
+function startJob(rootPath){
+  if(typeof rootPath!=='string'||!path.isAbsolute(rootPath)||rootPath.length>32760)throw Error('Некорректная папка');
+  if(process.platform==='win32'&&(!/^[A-Za-z]:[\\/]/.test(rootPath)||rootPath.startsWith('\\\\')))throw Error('Только локальные пути Windows.');
+  stopJob();
+  const id=++generation, abs=path.resolve(rootPath),worker=new Worker(new URL('./native-worker.mjs',import.meta.url),{workerData:{root:abs}});
+  const job={id,root:abs,worker,status:{...initialStatus(),state:'collecting',id,root:abs}};
+  active=job;
+  worker.on('message',m=>{
+    if(active!==job)return;
+    if(m.type==='progress'||m.type==='done'){const {type,...data}=m;job.status={...data,state:type==='done'?'ready':'collecting',id,root:abs}}
+    else if(m.type==='failed'){job.status={...job.status,state:'error',message:m.message};void worker.terminate().catch(()=>{})}
+    else if(m.type==='response'){const p=pending.get(m.request);if(p&&p.job===id){pending.delete(m.request);m.error?p.reject(Error('Неверный запрос')):p.resolve(m.value)}}
+  });
+  worker.on('error',()=>{if(active===job)job.status={...job.status,state:'error',message:'Сканер остановился. Выбери папку ещё раз.'}});
+  worker.on('exit',code=>{if(active===job&&job.status.state==='collecting')job.status={...job.status,state:'error',message:'Сбор файлов прерван.'}});
+  return job.status;
+}
+async function ask(job,data){
+  if(!job||job.status.state!=='ready'||job!==active)throw Error('Сначала дождись завершения сбора.');
+  const request=++seq;
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{pending.delete(request);reject(Error('Сканер не ответил'))},5000);timer.unref();
+    pending.set(request,{job:job.id,resolve:v=>{clearTimeout(timer);resolve(v)},reject:e=>{clearTimeout(timer);reject(e)}});
+    job.worker.postMessage({...data,request});
+  });
+}
+function getJob(id){if(!active||active.id!==id)throw Error('Этот снимок больше не актуален.');return active}
+async function reveal(job,id){
+  const row=await ask(job,{type:'lookup',id});
+  if(!row)throw Error('Файл не найден в выбранном снимке.');
+  const abs=path.resolve(job.root,row.path);
+  if(!within(job.root,abs)||!eq(await fs.realpath(job.root),job.root))throw Error('Путь больше не принадлежит выбранной папке.');
+  const file=await fs.lstat(abs);
+  if(!file.isFile()||file.isSymbolicLink()||!eq(await fs.realpath(abs),abs)||active!==job)throw Error('Файл перемещён, недоступен или является ссылкой.');
+  if(fixture)return {checked:true,opened:false}; // test verifies target resolution, no Explorer launched
+  if(process.platform!=='win32')throw Error('Открытие Проводника доступно на Windows.');
+  // Fixed executable and argument; never execute the discovered file.
+  const exe=path.join(process.env.SystemRoot||'C:\\Windows','explorer.exe');
+  const child=spawn(exe,['/select,'+abs],{detached:true,stdio:'ignore',windowsHide:false});
+  await new Promise((resolve,reject)=>{child.once('spawn',resolve);child.once('error',reject)});
+  child.unref();return {opened:true};
+}
+const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
+const json=(res,code,data)=>{res.writeHead(code,{...headers,'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data))};
+function authentic(s){return typeof s==='string'&&/^[a-f0-9]{64}$/.test(s)&&s.length===token.length&&timingSafeEqual(Buffer.from(s),Buffer.from(token))}
+async function readBody(req){let s='';for await(const chunk of req){s+=chunk.toString('utf8');if(s.length>8192)throw Error('Слишком большой запрос')}return s?JSON.parse(s):{}}
+let origin;
+const server=http.createServer(async(req,res)=>{
+  try{
+    if(req.headers.host!==origin.slice('http://'.length)||req.headers.origin&&req.headers.origin!==origin)return json(res,403,{error:'Локальный доступ только из ByteCarto.'});
+    const url=new URL(req.url,origin);
+    if(req.method==='GET'&&assets.has(url.pathname)){
+      const file=assets.get(url.pathname);res.writeHead(200,{...headers,'Content-Type':mime[path.extname(file)]});return res.end(await fs.readFile(path.join(root,'demo',file)));
+    }
+    if(req.method!=='POST'||!url.pathname.startsWith('/api/')||!authentic(req.headers['x-bytecarto-token']))return json(res,403,{error:'Нет доступа.'});
+    if(req.headers.origin!==origin&&!fixture)return json(res,403,{error:'Запрос должен исходить из ByteCarto.'});
+    lastActivity=Date.now();
+    const body=await readBody(req);
+    let value;
+    switch(url.pathname){
+      case '/api/places': value=await loadPlaces();break;
+      case '/api/status': value=active?.status||initialStatus();break;
+      case '/api/place':{if(picker)throw Error('Сначала закрой выбор папки.');await loadPlaces();const item=places.get(body.id);if(!item)throw Error('Место не найдено.');value=startJob(item.path);break;}
+      case '/api/pick':{
+        if(fixture)throw Error('В тесте диалог отключён.');
+        if(picker)throw Error('Диалог уже открыт.');
+        picker=true;const pickToken=++pickerGeneration;try{const picked=await platform('pick');value=pickToken===pickerGeneration&&picked?.path?startJob(picked.path):null}finally{picker=false}break;
+      }
+      case '/api/cancel':{if(body.cancelPicker)pickerGeneration++;if(active&&active.id===body.id)stopJob();value={cancelled:true};break;}
+      case '/api/page':{const job=getJob(body.id);if(!['cache','large','projects'].includes(body.cat)||!Number.isInteger(body.offset)||body.offset<0)throw Error('Некорректная страница');value=await ask(job,{type:'page',cat:body.cat,offset:body.offset});break;}
+      case '/api/reveal':{if(!Number.isSafeInteger(body.fileId))throw Error('Некорректный файл');value=await reveal(getJob(body.id),body.fileId);break;}
+      case '/api/stop':{value={stopped:true};setTimeout(shutdown,100);break;}
+      default:return json(res,404,{error:'Неизвестный запрос.'});
+    }
+    json(res,200,{value});
+  }catch(e){if(!res.headersSent)json(res,400,{error:typeof e.message==='string'&&/^[А-Яа-яЁё]/u.test(e.message)?e.message:'Операция недоступна. Проверь папку и повтори.'});else res.end()}
+});
+function shutdown(){if(shutting)return;shutting=true;stopJob();server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),1000).unref()}
+server.listen(0,'127.0.0.1',()=>{
+  origin='http://127.0.0.1:'+server.address().port;
+  const url=origin+'/#'+token;
+  // Test/launcher receives only an ephemeral capability; never logged into repository.
+  console.log('BYTECARTO_PREVIEW '+url);
+  if(!noOpen&&process.platform==='win32'){
+    const explorer=path.join(process.env.SystemRoot||'C:\\Windows','explorer.exe');
+    const child=spawn(explorer,[url],{detached:true,stdio:'ignore'});child.on('error',()=>console.log('Open the preview URL manually.'));child.unref();
+  }
+});
+const timer=setInterval(()=>{if(!picker&&Date.now()-lastActivity>10*60_000)shutdown()},60_000);timer.unref();
+process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);

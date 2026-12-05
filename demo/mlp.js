@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => {const e=document.createElement(tag); if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
   const MiB=1024**2, GiB=1024**3;
-  const {cats,classify,fmt,sortModes,compareRows,validDate,summarizeSelection}=globalThis.ByteCartoRules;
+  const {cats,classify,fmt,sortModes,compareRows,validDate,summarizeSelection,inspectSelectedFolder}=globalThis.ByteCartoRules;
   const dateFormat=new Intl.DateTimeFormat('ru-RU',{year:'numeric',month:'2-digit',day:'2-digit'});
   const displayDate=v=>validDate(v)?dateFormat.format(new Date(v)):'Дата неизвестна';
   const demo = [
@@ -391,7 +391,27 @@
     projects:{step:'Сохранить работающие проекты',tag:'Нужен контекст',detail:'Отдели используемые модели и зависимости от устаревших. Удалять через менеджер моделей или зависимостей можно только после проверки проекта.'}
   };
   function planSpec(refs){return refs.map(r=>({cat:r.cat,all:r.all,ids:[...r.exceptions.keys()]}))}
-  function renderPlanFolders(stats){
+  function possibleOwner(path){
+    const parts=path.toLowerCase().replaceAll('\\','/').split('/');
+    const known=[['Яндекс Музыка',['yandexmusic','yandex music','yandex.music']],['Perplexity',['perplexity']],['Chrome',['chrome']],['Firefox',['firefox']],['Codex',['.codex','codex']],['Claude',['.claude','claude']],['Ollama',['.ollama','ollama']],['Hugging Face',['huggingface']]];
+    return known.find(([,markers])=>markers.some(m=>parts.includes(m)))?.[0]||null;
+  }
+  function showFolderFacts(panel,stats,title){
+    panel.replaceChildren();
+    const owner=possibleOwner(title),intro=el('div','folder-facts-intro');
+    intro.append(el('b','',owner?'Возможное приложение: '+owner:'Назначение приложения не определено'),el('small','',owner?'Совпадение имени сегмента пути, не проверенная принадлежность.':'Для точного определения нужно сопоставление с проверенными правилами приложения.'));
+    panel.append(intro,el('p','folder-facts-label','Изменены, среди выбранных файлов:'));
+    const ages=el('div','folder-age-grid');
+    for(const [key,label] of [['recent','До 30 дней'],['middle','31–90 дней'],['old','Более 90 дней'],['unknown','Дата неизвестна']]){
+      const group=stats.age[key],cell=el('div','folder-age');cell.append(el('small','',label),el('strong','',fmt(group.size)),el('span','',group.count.toLocaleString('ru-RU')+' шт.'));ages.append(cell)
+    }
+    panel.append(ages);
+    if(stats.types.length){const types=el('div','folder-type-list');for(const type of stats.types){const row=el('div','folder-type');row.append(el('b','',type.name),el('span','',fmt(type.size)+' · '+type.count.toLocaleString('ru-RU')+' шт.'));types.append(row)}panel.append(el('p','folder-facts-label','Крупнейшие группы расширений'),types)}
+    if(stats.categories.cache.count)panel.append(el('p','folder-facts-caution','Есть кандидаты на обслуживание кэша. Дата изменения не означает, что файл больше не используется; не удаляй только из-за возраста.'));
+    if(stats.categories.projects.count)panel.append(el('p','folder-facts-caution','Есть данные проектов и моделей: сначала выясни зависимости и используемые версии.'));
+    panel.append(el('small','folder-facts-disclaimer','Метаданные выбранного снимка · без чтения содержимого · не ИИ. Подтверждённая очистка ещё не реализована.'));
+  }
+  function renderPlanFolders(stats,spec,refs,version){
     const target=$('plan-top');target.replaceChildren();const info=$('plan-details');
     info.textContent=stats.overflow.count?'Часть групп не поместилась в лимит. Показаны крупнейшие среди учтённых групп.':stats.folderCount+' групп по первым уровням каталогов; показано до 5 крупнейших.';
     for(const item of stats.top){
@@ -399,7 +419,25 @@
       const title=root?root.replace(/[\\/]+$/,'')+(item.folder==='.'?'':'\\'+item.folder.replaceAll('/','\\')):item.folder;
       const row=el('div','plan-folder');const copy=el('div','plan-folder-copy');copy.append(el('b','',title),el('small','',item.count.toLocaleString('ru-RU')+' файлов'));
       const meter=el('div','plan-meter'),fill=el('span');fill.style.width=(stats.size?item.size/stats.size*100:0)+'%';meter.append(fill);
-      row.append(copy,el('strong','',fmt(item.size)),meter);target.append(row);
+      row.append(copy,el('strong','',fmt(item.size)),meter);
+      const actions=el('div','folder-actions'),details=el('div','folder-facts');details.hidden=true;details.setAttribute('role','status');
+      const analyze=el('button','text-btn folder-analyze','✦ Анализ группы');analyze.setAttribute('aria-expanded','false');
+      analyze.onclick=async()=>{
+        if(!details.hidden){details.hidden=true;analyze.setAttribute('aria-expanded','false');return}
+        details.hidden=false;analyze.setAttribute('aria-expanded','true');analyze.disabled=true;details.textContent='Изучаю метаданные группы…';
+        try{
+          const facts=item.folderId?await api('plan-inspect',{id:nativeStatus.id,folderId:item.folderId}):inspectSelectedFolder(Object.fromEntries(refs.map(r=>[r.cat,r.items])),spec,item);
+          if(version===planRevision)showFolderFacts(details,facts,title);
+        }catch(e){if(version===planRevision)details.textContent=e.message}
+        finally{analyze.disabled=false}
+      };
+      actions.append(analyze);
+      if(item.folderId){
+        const open=el('button','text-btn folder-open','Открыть папку ↗'),feedback=el('small','folder-feedback');feedback.setAttribute('role','status');
+        open.onclick=async()=>{open.disabled=true;feedback.textContent='';try{await api('plan-reveal',{id:nativeStatus.id,folderId:item.folderId})}catch(e){feedback.textContent=e.message}finally{open.disabled=false}};
+        actions.append(open,feedback);
+      }
+      row.append(actions,details);target.append(row);
     }
   }
   $('make-plan').onclick=async()=>{
@@ -426,7 +464,7 @@
       }else stats=summarizeSelection(Object.fromEntries(refs.map(r=>[r.cat,r.items])),spec);
       if(version!==planRevision)return;
       if(stats.count!==count||stats.size!==size)throw Error('Снимок выбора изменился.');
-      renderPlanFolders(stats);
+      renderPlanFolders(stats,spec,refs,version);
     }catch(e){if(version===planRevision)$('plan-details').textContent='Детализация не получена. Итоги выбранных категорий показаны выше.'}
   };
   $('plan-back').onclick=()=>{$('plan').hidden=true;planRevision++;$('result-sort').scrollIntoView({block:'center'});$('result-sort').focus({preventScroll:true})};

@@ -1,4 +1,4 @@
-# ByteCarto local acquisition preview — R0c–R0d
+# ByteCarto local acquisition preview — R0c–R0f
 
 Feedback 2026-12-05: selection of a folder with 431,058 files caused the native browser chooser to enumerate its entire tree before supplying FileList; the old source could still appear under the new selection. The browser does not expose progress inside that native enumeration. A file:// demo cannot reveal an absolute file path in Explorer.
 
@@ -9,7 +9,11 @@ Feedback 2026-12-05: selection of a folder with 431,058 files caused the native 
 - Ephemeral session capability, strict loopback binding/Host/Origin checks, only allowlisted static assets and API operations; no arbitrary HTTP paths or commands. Paths stay in RAM and local UI; nothing is sent to the internet. Cancel/stop terminate the worker; idle process stops after ten minutes without API calls. Session termination explicitly clears in-memory results.
 - Browser demo remains usable: before native browser enumeration we show waiting (unknown progress), then import metadata in small batches with actual count; clearing old scope and allowing cancellation prevents scanning an obsolete source. Browser upload dialog is Chromium terminology, not a network transfer by ByteCarto. No Explorer action in the browser-only version.
 
-- The metadata-only candidate records include observed modification time. Size, modification time and path sorting apply to entire categories in the worker, not just individual pages; selections remain ID-based. Plan analysis groups selected metadata by root and up to two directory levels (up to 4096 groups, top five displayed, overflow explicit). Individual include/exclude IDs are bounded to 500 per detailed plan request; exact UI category totals remain available for more complex choices. No model-based or deletion-safety conclusions.\n\n## Limits (not P1.4 production scanner)
+- The metadata-only candidate records include observed modification time. Size, modification time and path sorting apply to entire categories in the worker, not just individual pages; selections remain ID-based. Plan analysis groups selected metadata by root and up to two directory levels (up to 4096 groups, top five displayed, overflow explicit). Individual include/exclude IDs are bounded to 500 per detailed plan request; exact UI category totals remain available for more complex choices. No model-based or deletion-safety conclusions.
+
+- The guide is an independent local SVG story; opening it does not initiate a scan or change the current job. Plan groups receive short-lived IDs bound to the current plan and job. Folder analysis uses only selected observed metadata and summarizes modification-age buckets, extension types and category counts; possible app name is an explicitly uncertain path marker. Explorer resolves only an issued group ID and revalidates the folder and root. No cleanup or inference model.
+
+## Limits (not P1.4 production scanner)
 Node lstat + realpath guard directory links/junctions and roots resolving elsewhere; skipped/denied entries are reported. This preview does not implement Win32 file attributes/handle-level guarantees for all reparse and cloud-provider cases, hardlink accounting, reliable NTFS file IDs, or full production SnapshotV1. The observed paths/sizes are logical; concurrent modifications, permissions, placeholders and limits affect coverage. Entry limit 1,000,000, estimated candidate-memory budget 96 MiB and pending-directory bound. Any cap is partial; no guarantee of complete 431k-file scan or reclaimable bytes. No scan is silently triggered on launch. Not a persistent service or index.
 
 ## Next architecture — persistent local index (a separate acceptance gate)

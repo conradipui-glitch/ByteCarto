@@ -97,7 +97,7 @@ function startJob(items){
   const id=++generation, roots=items.map(x=>path.resolve(x.path)), labels=items.map(display);
   const title=items.length===1?items[0].label:items.length+' места';
   const worker=new Worker(new URL('./native-worker.mjs',import.meta.url),{workerData:{roots}});
-  const job={id,roots,worker,status:{...initialStatus(),state:'collecting',id,root:title,roots,locations:labels}};
+  const job={id,roots,worker,planFolders:new Map(),status:{...initialStatus(),state:'collecting',id,root:title,roots,locations:labels}};
   active=job;
   worker.on('message',m=>{
     if(active!==job)return;
@@ -135,6 +135,25 @@ async function reveal(job,id){
   await new Promise((resolve,reject)=>{child.once('spawn',resolve);child.once('error',reject)});
   child.unref();return {opened:true};
 }
+async function revealPlanFolder(job,entry){
+  const root=job.roots[entry.target.rootIndex];
+  if(!root)throw Error('Неизвестный источник папки.');
+  const abs=path.resolve(root,entry.target.folder);
+  if((!eq(root,abs)&&!within(root,abs))||!eq(await fs.realpath(root),root))throw Error('Путь больше не принадлежит выбранной области.');
+  const st=await fs.lstat(abs);
+  if(!st.isDirectory()||st.isSymbolicLink()||!eq(await fs.realpath(abs),abs)||active!==job)throw Error('Папка перемещена, недоступна или является ссылкой.');
+  if(fixture)return {checked:true,opened:false};
+  if(process.platform!=='win32')throw Error('Открытие Проводника доступно на Windows.');
+  const exe=path.join(process.env.SystemRoot||'C:\\Windows','explorer.exe');
+  const child=spawn(exe,[abs],{detached:true,stdio:'ignore',windowsHide:false});
+  await new Promise((resolve,reject)=>{child.once('spawn',resolve);child.once('error',reject)});
+  child.unref();return {opened:true};
+}
+function planFolder(job,id){
+  const entry=typeof id==='string'?job.planFolders.get(id):null;
+  if(!entry)throw Error('Группа больше не актуальна. Составь план заново.');
+  return entry;
+}
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
 const json=(res,code,data)=>{res.writeHead(code,{...headers,'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data))};
 function authentic(s){return typeof s==='string'&&/^[a-f0-9]{64}$/.test(s)&&s.length===token.length&&timingSafeEqual(Buffer.from(s),Buffer.from(token))}
@@ -162,8 +181,17 @@ const server=http.createServer(async(req,res)=>{
       case '/api/plan':{
         const job=getJob(body.id),spec=body.spec;
         if(!Array.isArray(spec)||!spec.length||spec.length>3||new Set(spec.map(x=>x?.cat)).size!==spec.length||spec.some(x=>!x||!['cache','large','projects'].includes(x.cat)||typeof x.all!=='boolean'||!Array.isArray(x.ids)||x.ids.some(id=>!Number.isSafeInteger(id)||id<0))||spec.reduce((n,x)=>n+x.ids.length,0)>500)throw Error('Некорректное описание выбора.');
-        value=await ask(job,{type:'plan',spec});break;
+        value=await ask(job,{type:'plan',spec});
+        if(active!==job)throw Error('Этот снимок больше не актуален.');
+        job.planFolders.clear();
+        for(const target of value.top){
+          const folderId=randomBytes(16).toString('hex');
+          job.planFolders.set(folderId,{target:{rootIndex:target.rootIndex,folder:target.folder},spec,count:target.count,size:target.size});target.folderId=folderId;
+        }
+        break;
       }
+      case '/api/plan-inspect':{const job=getJob(body.id),entry=planFolder(job,body.folderId);value=await ask(job,{type:'inspect-folder',spec:entry.spec,target:entry.target});if(value.count!==entry.count||value.size!==entry.size)throw Error('Группа изменилась. Составь план заново.');break;}
+      case '/api/plan-reveal':{const job=getJob(body.id),entry=planFolder(job,body.folderId);value=await revealPlanFolder(job,entry);break;}
       case '/api/reveal':{if(!Number.isSafeInteger(body.fileId))throw Error('Некорректный файл');value=await reveal(getJob(body.id),body.fileId);break;}
       case '/api/stop':{value={stopped:true};setTimeout(shutdown,100);break;}
       default:return json(res,404,{error:'Неизвестный запрос.'});

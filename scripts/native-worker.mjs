@@ -2,7 +2,7 @@ import {parentPort,workerData} from 'node:worker_threads';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import '../demo/mlp-rules.js';
-const {classify,sortModes,compareRows,validDate,summarizeSelection}=globalThis.ByteCartoRules;
+const {classify,sortModes,compareRows,validDate,summarizeSelection,inspectSelectedFolder}=globalThis.ByteCartoRules;
 const keys=['cache','large','projects'];
 const roots=(workerData.roots||[workerData.root]).map(p=>path.resolve(p)), start=Date.now();
 let currentRoot=null, completedRoots=0;
@@ -97,6 +97,8 @@ parentPort.on('message',m=>{
     parentPort.postMessage({type:'response',request:m.request,value:rows.slice(m.offset,m.offset+50)});
   }else if(m.type==='plan'){
     parentPort.postMessage({type:'response',request:m.request,value:summarizeSelection(groups,m.spec)});
+  }else if(m.type==='inspect-folder'){
+    parentPort.postMessage({type:'response',request:m.request,value:inspectSelectedFolder(groups,m.spec,m.target)});
   }else if(m.type==='lookup'){
     const row=indexed.get(m.id);parentPort.postMessage({type:'response',request:m.request,value:row||null});
   }

@@ -35,6 +35,10 @@
       return result||a.id-b.id;
     };
   }
+  function folderOf(row){
+    const pathParts=row.path.replaceAll('\\','/').split('/').slice(0,-1);
+    return pathParts.slice(0,row.rootIndex===undefined?3:2).join('/')||'.';
+  }
   // Aggregate only observed, selected metadata. Bounded folder grouping; no file reads.
   function summarizeSelection(groups,spec){
     const buckets=new Map(),overflow={count:0,size:0};let count=0,size=0;
@@ -43,8 +47,7 @@
       for(const row of groups[choice.cat]||[]){
         if(choice.all===ids.has(row.id))continue;
         count++;size+=row.size;
-        const pathParts=row.path.replaceAll('\\','/').split('/').slice(0,-1);
-        const folder=pathParts.slice(0,row.rootIndex===undefined?3:2).join('/')||'.';
+        const folder=folderOf(row);
         const rootIndex=row.rootIndex??null,key=JSON.stringify([rootIndex,folder]);
         let bucket=buckets.get(key);
         if(!bucket){if(buckets.size>=4096){overflow.count++;overflow.size+=row.size;continue}
@@ -55,5 +58,24 @@
     const top=[...buckets.values()].sort((a,b)=>b.size-a.size||b.count-a.count).slice(0,5);
     return {count,size,top,folderCount:buckets.size,overflow};
   }
-  globalThis.ByteCartoRules=Object.freeze({cats,classify,fmt,sortModes,compareRows,validDate,summarizeSelection});
+  function inspectSelectedFolder(groups,spec,target,now=Date.now()){
+    const age=Object.fromEntries(['recent','middle','old','unknown'].map(k=>[k,{count:0,size:0}]));
+    const categories=Object.fromEntries(Object.keys(cats).map(k=>[k,{count:0,size:0}]));
+    const types=new Map();let count=0,size=0,otherTypes=0;
+    for(const choice of spec){
+      const ids=new Set(choice.ids);
+      for(const row of groups[choice.cat]||[]){
+        if(choice.all===ids.has(row.id)||(row.rootIndex??null)!==target.rootIndex||folderOf(row)!==target.folder)continue;
+        count++;size+=row.size;categories[choice.cat].count++;categories[choice.cat].size+=row.size;
+        const days=validDate(row.mtime)?(now-row.mtime)/86400000:NaN;
+        const key=!Number.isFinite(days)||days<0?'unknown':days<=30?'recent':days<=90?'middle':'old';
+        age[key].count++;age[key].size+=row.size;
+        const name=row.path.replaceAll('\\','/').split('/').at(-1),match=name.match(/\.([a-zA-Z0-9]{1,12})$/),ext=match?'.'+match[1].toLowerCase():'Без расширения / прочее';
+        if(!types.has(ext)){if(types.size>=512){otherTypes++;continue}types.set(ext,{name:ext,count:0,size:0})}
+        const item=types.get(ext);item.count++;item.size+=row.size;
+      }
+    }
+    return {count,size,age,categories,types:[...types.values()].sort((a,b)=>b.size-a.size||b.count-a.count).slice(0,5),otherTypes,observedAt:now};
+  }
+  globalThis.ByteCartoRules=Object.freeze({cats,classify,fmt,sortModes,compareRows,validDate,summarizeSelection,inspectSelectedFolder});
 })();

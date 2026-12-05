@@ -69,7 +69,11 @@ try{
    await waitFor(async()=>/file-124\.bin/.test(await value('#files-cache .file-text b')));assert.equal(await ev('document.querySelector("#files-cache input").checked'),false);
    assert.match(await value('#files-cache .file-modified'),/2024/);
    await click('#make-plan');await waitFor(()=>ev('document.querySelectorAll("#plan-top .plan-folder").length===2'));assert.equal(await ev('document.querySelectorAll("#plan-list .plan-step").length'),2);
-   await screenshot('ByteCarto-Plan-Insight.png');await click('#plan-back');assert.equal(await vis('#plan'),false);assert.match(await value('#selected-count'),/125/);
+   await click('#plan-top .folder-analyze');await waitFor(()=>ev('document.querySelectorAll("#plan-top .folder-age").length===4'));
+   assert.match(await value('#plan-top .folder-facts'),/Более 90 дней/);assert.match(await value('#plan-top .folder-facts'),/не ИИ/);
+   await click('#plan-top .folder-open');await waitFor(()=>ev('!document.querySelector("#plan-top .folder-open").disabled'));
+   assert.equal(await value('#plan-top .folder-feedback'),'');
+   await screenshot('ByteCarto-Plan-Folder-Analysis.png');await click('#plan-back');assert.equal(await vis('#plan'),false);assert.match(await value('#selected-count'),/125/);
    await click('#clear-all');await click('#files-cache .more');await waitFor(()=>ev('document.querySelectorAll("#files-cache .file-row").length===100'));
  });
  await check('Explorer action uses observed candidate',async()=>{assert.equal(await ev('document.querySelectorAll("#files-cache .reveal").length'),100);await click('#files-cache .reveal');await waitFor(()=>ev('!document.querySelector("#files-cache .reveal").disabled'));assert.equal(await ev('document.querySelectorAll("#files-cache .file-error").length'),0)});

@@ -60,7 +60,13 @@ test('native local preview: explicit browse, multi-root, overlap, progress, pagi
     }
     const stats=await invoke('plan',{id,spec:[{cat:'cache',all:true,ids:[pages[0][0].id]},{cat:'projects',all:true,ids:[]}]});
     assert.equal(stats.count,121);assert.equal(stats.size,121*122/2-121+7);assert.equal(stats.folderCount,2);assert.equal(stats.top[0].folder,'cache');assert.equal(stats.top[0].count,120);
-    const one=await invoke('plan',{id,spec:[{cat:'cache',all:false,ids:[pages[0][0].id]}]});assert.equal(one.count,1);assert.equal(one.size,121);
+    const folderId=stats.top[0].folderId;
+    assert.ok(folderId);assert.equal((await invoke('plan-reveal',{id,folderId})).checked,true);
+    const facts=await invoke('plan-inspect',{id,folderId});assert.equal(facts.count,120);assert.equal(facts.size,121*122/2-121);
+    assert.equal(facts.age.old.count,120);assert.equal(facts.categories.cache.count,120);assert.equal(facts.types[0].name,'.bin');
+    assert.equal((await request('plan-reveal',{id,folderId:'fake',path:outside})).status,400);
+    assert.equal((await request('plan-inspect',{id,folderId:'fake',path:outside})).status,400);
+    const one=await invoke('plan',{id,spec:[{cat:'cache',all:false,ids:[pages[0][0].id]}]});assert.equal(one.count,1);assert.equal(one.size,121);assert.equal((await request('plan-inspect',{id,folderId})).status,400);
     assert.equal((await request('page',{id,cat:'cache',offset:0,sort:'unknown'})).status,400);
     assert.equal((await request('plan',{id,spec:[{cat:'cache',all:true,ids:[-1]}]})).status,400);
     assert.equal((await invoke('reveal',{id,fileId:pages[0][0].id})).checked,true);

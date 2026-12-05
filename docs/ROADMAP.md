@@ -25,10 +25,16 @@
 - [x] 2/2 API/worker и 8/8 native UI, включая пустой старт, повторное открытие, выбор/отмену, два корня, отсутствие двойного подсчёта и повторный сбор. Не сканировать диск автоматически.
 - [ ] Карта пространства: отдельные переключаемые виды (treemap, компактный граф кластеров и сезонное дерево/ёлка), только поверх настоящего агрегированного снимка. Нагрузка ограничена, раскрытие по уровням, подписанные узлы, размер/число папок, видимая неполнота. Не подменять основной сценарий очистки визуализацией.
 
+## R0e–R0f — удобство и действия по группе (Windows preview)
+- [x] Исправлено модальное окно выбора, живые реакции помощников, глобальная сортировка; план на основе выбранных метаданных по категориям и папкам.
+- [x] Встроенный анимированный гид, пауза, главы, повтор, reduced motion; существующая область не изменяется.
+- [x] Наблюдаемую группу можно открыть в Проводнике или проанализировать по метаданным: возраст изменения, типы файлов, возможный владелец по маркеру пути. Не ИИ, не оценка безопасного удаления.
+- [ ] Следующий существенный gate: P1.3, затем P1.4–P1.6. Не расширять R0 в параллельное production-ядро. [Интеллектуальный слой и очистка — критерии](INTELLIGENCE_AND_CLEANUP.md).
+
 ## P1 — контракт и вычисления (в работе)
 1. [x] P1.1 SnapshotV1 (25/25 PASS, tsc exit 0): strict typed schema, limits, validated DFS index, coverage, scope identity, fixture. Unit tests: malformed schema, root/order/duplicate, negative/fractional size, traversal, missing capability, max entries.
 2. [x] P1.2 deterministic diff: 28 новых core tests + 1 native owned fixture PASS, 54/54 всего, tsc exit 0; 7/7 delta demo UI, 11/11 main UI. Complete compatible only, ID-first, hardlinks and shared allocation, move+grow, path reuse, type replacement, exact reconciliation. Native +98304 на общей fixture совпадает с прежними независимо зафиксированными измерениями; Opus/P0 не перезапускались как часть этой проверки.
-3. [ ] P1.3 rules + report (next): Codex, Claude, Hugging Face, Ollama, Git, dependencies, caches, media. Evidence + confidence, segment boundaries, safe redaction. Tests category conservation and privacy.
+3. [ ] P1.3 rules + report (next): Codex, Claude, Hugging Face, Ollama, Git, dependencies, caches, media and app-specific storage purpose. Evidence + confidence, segment boundaries, unknown/protected classes, safe redaction. Tests category conservation, ambiguity and privacy. No deletion decision from filename or date.
 4. P1.4 local CLI adapter: Windows guarded enumeration; actual NTFS fixture with root/ancestor/child junction, hardlink, sparse, denied/abort/cap; no elevation, no cloud hydration. Run two processes against same directory.
 5. P1.5 history: atomic versioned gzip snapshot store; quota + retention, partial never becomes baseline; crash/corruption and directory containment tests.
 6. P1.6 connect AnalysisView to UI; first run, history selection, explain, actual map. Native run from own test folder first. Gate: all core + Windows regressions, UI smoke, 0 file-content reads, 0 user-file writes, 0 external requests. Release v0.2.0.

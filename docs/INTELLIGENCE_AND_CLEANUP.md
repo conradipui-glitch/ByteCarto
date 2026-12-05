@@ -8,7 +8,7 @@ User feedback: a large group of cache files must lead to understanding and a usa
 |---|---|---|
 | UX, scope selection, collection, paging, sorting, group plan, guide | Working R0 preview, metadata-only ephemeral worker | Keep this simple UX and replace preview data adapter with validated AnalysisView |
 | SnapshotV1 and deterministic diff | P1.1–P1.2 implemented and tested independently, including ID-first matching, hardlink accounting and refusal of partial comparisons | Exercise on trustworthy metadata adapter and wire into product |
-| Classification | R0 simple categorical path/size heuristics; folder facts include age distribution, extension counts, tentative path marker, not verified application identity | P1.3 rule registry with evidence, confidence, app-specific policies, unknown and protected classes, redacted reports |
+| Classification | R0 simple categorical path/size heuristics; folder facts include age distribution, extension counts, tentative path marker, not verified application identity | P1.3 core implemented; validated snapshot -> candidate classifications, evidence, uncertainty, protected classes, redacted reports; official app-specific maintenance policies still need verification |
 | Native metadata | R0 Node worker with bounded traversal; physical/unique/reclaimable sizes not authoritative | P1.4 Win32 identity/attributes, link/placeholder/permission/race tests; record provenance |
 | Durable snapshots and history | Not connected; technical laboratory uses synthetic scenarios | P1.5 atomic versioned history, P1.6 actual comparisons in UI |
 | SQLite, Windows Search, incremental background collection | Planned, not implemented | P2 metadata catalog, Windows Search seed and coverage; USN/watcher with explicit opt-in, quota/stop/resume |
@@ -17,12 +17,20 @@ User feedback: a large group of cache files must lead to understanding and a usa
 
 Arena donors remain recorded in ARCHITECTURE.md (Fable, Opus, Astra, Qwen, Agent Mode, Neon, Sol). The discussed small non-LLM/decision-model idea (in conversation, JEFF-like) is not an adopted dependency; exact name/version/source for the reported small implementation has not been verified. Do not select or download one by resemblance alone.
 
-## P1.3 — evidence before intelligence
+## P1.3 — evidence before intelligence (core implemented; integration pending)
 
 - Define a typed application/storage rule registry: exact marker/path segments and platform constraints, possible owner, evidence and confidence, storage purpose (regenerable cache, offline content, user documents, configuration, session data, model artifacts, shared dependencies, installed version, unknown), impact and uncertainty. Unknown does not mean unnecessary. Avoid declaring all AppData or cache folders disposable.
 - For example: an AppData group bearing a Yandex Music or Perplexity marker is only a possible match. Identify the actual application/version and a documented cache location/maintenance method independently; distinguish offline downloads and preferences. If evidence is insufficient, report unknown, not invented facts.
 - Date distribution by modification time helps investigate, not prove last access or safe deletion. Add observed change history before estimating stale data. Files in current use, shared dependencies, partial coverage or unknown identity block automatic decisions.
 - Produce a compact group report: bytes with metric and coverage, counts, application evidence, purpose, age distribution, risks, source/reference, suggested action and confidence. Preserve exact deterministic numbers outside the model. Test classification conservation, mixed/ambiguous path segments, unknown, protection, and redaction.
+
+### Implemented contract
+- `classifySnapshot(validatedSnapshot)` returns a local ordinal-to-group column and `bytecarto.classification/1` aggregate report. Each file contributes exactly once; directories, skipped links and other records are counted separately. Logical apparent bytes only, including aliases; physically reclaimable bytes remain null.
+- Fixed rule IDs (`bytecarto.path-conventions/1`), contiguous directory segments with declared case mode, conservative case-insensitive protection, fixed filename/extension/version-like patterns. Root name and external ancestors are not in SnapshotV1; no ownership inferred from opaque scope ID. Possible owners are not authenticated applications.
+- Confidence is qualitative evidence strength, not a probability or confirmation: convention / tentative / unknown / conflicting. Protection takes precedence. Several owners or incompatible purposes produce ambiguity; the HF hub model-context rule distinguishes a model store from its containing cache convention. Plain Downloads is not app offline content. Version-like directory names do not prove installation, current use, or duplicate content.
+- Four modification-age buckets per group (under 30 days, 30–89, 90+, unknown/future); no last-access or stale-data inference. Coverage and scan status propagated, partial groups are observed only. Group recommendations are fixed non-destructive review categories; no delete command or eligibility. App identification and maintenance rules here are **unverified path conventions**, not vendor-confirmed policies.
+- `exportClassification` omits names, paths, IDs, local ordinals, exact dates and scope details. Fixed owner labels and evidence IDs, aggregate counts/bytes only; this is data minimization, not a guarantee of anonymity. Sending any report externally remains opt-in.
+- `npm run demo:classify` generates a deterministic report for a synthetic 14-file example. No external dependencies, content reads, scan, network calls or inference. P1.6 will replace the preview heuristics with this core; P1.4 supplies trustworthy observation and P2/P3 evaluate catalog scale, app policies and models.
 
 ## Versions and duplicates (after P1.4–P2)
 
@@ -43,4 +51,4 @@ Arena donors remain recorded in ARCHITECTURE.md (Fable, Opus, Astra, Qwen, Agent
 - Dry-run on owned fixture, identity/root/ancestor/reparse and race revalidation immediately before mutation, active-use and dependencies guards, permission/locked file feedback. Reject unsafe paths. Explicit final confirmation; prefer recoverable quarantine/trash and audited undo; no permanent background deletion.
 - Only a reviewed action executor, not an LLM, accepts typed operations with validated constraints; tests for partial failures, rollback and stale plans. Enable only after passing safety and correctness gate.
 
-R0 interaction readiness is not permission to skip P1.3–P1.6. Next substantial engineering milestone: P1.3 classification and report contract, then connect the verified core. The guide and read-only group inspector explain useful current capabilities without promising unimplemented ones.
+R0 interaction readiness is not permission to skip P1.3–P1.6. P1.3 classification and report contract is now implemented and tested independently. Next substantial milestone: P1.4 trusted Windows metadata collector, followed by persistence and integration. The guide and read-only group inspector explain useful current capabilities without promising unimplemented ones.
